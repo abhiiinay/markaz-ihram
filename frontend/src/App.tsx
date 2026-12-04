@@ -1,0 +1,48 @@
+import { Navigate, Route, Routes } from 'react-router'
+import RequireAuth from '@/components/RequireAuth'
+import AppShell from '@/layouts/AppShell'
+import { homeFor, useMe } from '@/lib/auth'
+import LoginPage from '@/pages/LoginPage'
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
+import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import AdminHomePage from '@/pages/AdminHomePage'
+import ComingSoonPage from '@/pages/ComingSoonPage'
+import StaffListPage from '@/features/staff/StaffListPage'
+import StaffFormPage from '@/features/staff/StaffFormPage'
+
+/** Any other address: the user's own home route, or login. */
+function HomeRedirect() {
+  const me = useMe()
+  if (me.isPending) return <p className="p-6 text-muted-foreground">Loading…</p>
+  if (me.isError) return <Navigate to="/login" replace />
+  return <Navigate to={homeFor[me.data.role]} replace />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route path="/dashboard" element={<AdminHomePage />} />
+          <Route element={<RequireAuth roles={['admin']} />}>
+            <Route path="/staff" element={<StaffListPage />} />
+            <Route path="/staff/new" element={<StaffFormPage />} />
+            <Route path="/staff/:id" element={<StaffFormPage />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
+            <Route path="/counseling" element={<ComingSoonPage title="Counseling" />} />
+          </Route>
+          <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
+            <Route path="/remedial" element={<ComingSoonPage title="Remedial" />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="*" element={<HomeRedirect />} />
+    </Routes>
+  )
+}

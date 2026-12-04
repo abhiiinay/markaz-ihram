@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { getErrorMessage, getFieldErrors, login } from '@/lib/api'
+import { homeFor } from '@/lib/auth'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import FormField from '@/components/FormField'
+import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+
+const schema = z.object({
+  email: z.string().trim().pipe(z.email('Enter a valid email')),
+  password: z.string().min(1, 'Enter your password'),
+})
+type FormValues = z.infer<typeof schema>
+
+export default function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const notice = (location.state as { notice?: string } | null)?.notice
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const form = useForm<FormValues>({ resolver: zodResolver(schema) })
+  const errors = form.formState.errors
+
+  const mutation = useMutation({
+    mutationFn: (v: FormValues) => login(v.email, v.password),
+    onSuccess: (user) => {
+      queryClient.setQueryData(['me'], user)
+      navigate(homeFor[user.role], { replace: true })
+    },
+    onError: (e) => setError(getFieldErrors(e)?.email?.[0] ?? getErrorMessage(e)),
+  })
+
+  return (
+    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
+      <h1 className="text-2xl font-semibold">Markaz IHRAM Portal</h1>
+      {notice && <SuccessNotice>{notice}</SuccessNotice>}
+      {error && <ErrorNotice>{error}</ErrorNotice>}
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((v) => {
+          setError(null)
+          mutation.mutate(v)
+        })}
+      >
+        <FormField label="Email" htmlFor="email" error={errors.email?.message}>
+          <Input id="email" type="email" autoComplete="username" {...form.register('email')} />
+        </FormField>
+        <FormField label="Password" htmlFor="password" error={errors.password?.message}>
+          <Input id="password" type="password" autoComplete="current-password" {...form.register('password')} />
+        </FormField>
+        <Button type="submit" size="lg" disabled={mutation.isPending}>
+          {mutation.isPending ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+      <Link to="/forgot-password" className="text-sm text-muted-foreground hover:underline">
+        Forgot your password?
+      </Link>
+    </main>
+  )
+}

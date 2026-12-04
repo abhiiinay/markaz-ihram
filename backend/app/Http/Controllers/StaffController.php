@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Http\Requests\StaffStatusRequest;
+use App\Http\Requests\StoreStaffRequest;
+use App\Http\Requests\UpdateStaffRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+/**
+ * Staff accounts, admin only. Access is checked on each route with UserPolicy.
+ */
+class StaffController extends Controller
+{
+    private const SORTS = ['name', '-name', 'last_login_at', '-last_login_at', 'created_at', '-created_at'];
+
+    public function index(Request $request)
+    {
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'role' => ['nullable', Rule::enum(Role::class)],
+            'sort' => ['nullable', Rule::in(self::SORTS)],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+        ]);
+
+        $sort = $request->input('sort', 'name');
+
+        $staff = User::query()
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $term = '%'.addcslashes($request->input('q'), '%_\\').'%';
+                $query->where(fn ($q) => $q
+                    ->where('name', 'like', $term)
+                    ->orWhere('email', 'like', $term)
+                    ->orWhere('phone', 'like', $term));
+            })
+            ->when($request->input('status') === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($request->input('status') === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($request->filled('role'), fn ($q) => $q->where('role', $request->input('role')))
+            ->orderBy(ltrim($sort, '-'), str_starts_with($sort, '-') ? 'desc' : 'asc')
+            ->orderBy('id')
+            ->paginate($request->integer('per_page', 20))
+            ->withQueryString();
+
+        return UserResource::collection($staff);
+    }
+
+    public function store(StoreStaffRequest $request)
+    {
+        // The admin never sets a password. The account gets a random one,
+        // and the staff member chooses their own through the emailed link.
+        $staff = User::create([
+            ...$request->validated(),
+            'password' => Str::password(32),
+            'is_active' => true,
+        ]);
+
+        Password::sendResetLink(['email' => $staff->email]);
+
+        return (new UserResource($staff))->response()->setStatusCode(201);
+    }
+
+    public function show(User $user)
+    {
+        return new UserResource($user);
+    }
+
+    public function update(UpdateStaffRequest $request, User $user)
+    {
+        $user->update($request->validated());
+
+        return new UserResource($user);
+    }
+
+    public function updateStatus(StaffStatusRequest $request, User $user)
+    {
+        $user->forceFill(['is_active' => $request->boolean('is_active')]);
+
+        if (! $user->is_active) {
+            // Log them out everywhere: sessions are stored in the database.
+            $user->setRememberToken(Str::random(60));
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        $user->save();
+
+        return new UserResource($user);
+    }
+
+    public function sendPasswordReset(User $user)
+    {
+        $status = Password::sendResetLink(['email' => $user->email]);
+
+        if ($status === Password::RESET_THROTTLED) {
+            return response()->json(['message' => __($status)], 429);
+        }
+
+        return response()->json(['message' => __($status)]);
+    }
+}
