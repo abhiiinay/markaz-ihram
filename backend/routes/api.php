@@ -7,6 +7,10 @@ use App\Http\Controllers\StaffController;
 use App\Models\CounselingClient;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\ProfileController;
+use App\Models\Activity;
+
 
 // Public: login and password reset (5 attempts a minute per email and IP)
 Route::middleware('throttle:login')->group(function () {
@@ -18,6 +22,11 @@ Route::middleware('throttle:login')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/me/session', [ProfileController::class, 'session']);
+    Route::put('/me/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1');
+
+    // Activity log (admin only; see ActivityPolicy)
+    Route::get('/activity', [ActivityController::class, 'index'])->can('viewAny', Activity::class);
 
     // Staff accounts (admin only; see UserPolicy)
     Route::get('/users', [StaffController::class, 'index'])->can('viewAny', User::class);

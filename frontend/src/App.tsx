@@ -13,6 +13,9 @@ import StaffTypePage from '@/features/staff/StaffTypePage'
 import CounselingListPage from '@/features/counseling/CounselingListPage'
 import CounselingFormPage from '@/features/counseling/CounselingFormPage'
 import CounselingClientPage from '@/features/counseling/CounselingClientPage'
+import ProfilePage from '@/features/profile/ProfilePage'
+import ActivityPage from '@/features/activity/ActivityPage'
+
 
 /** Any other address: the user's own home route, or login. */
 function HomeRedirect() {
@@ -32,7 +35,9 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<AdminHomePage />} />
+           <Route path="/profile" element={<ProfilePage />} />
           <Route element={<RequireAuth roles={['admin']} />}>
+           <Route path="/activity" element={<ActivityPage />} />
             <Route path="/staff" element={<StaffListPage />} />
             <Route path="/staff/new" element={<StaffTypePage />} />
             <Route path="/staff/new/:type" element={<StaffFormPage />} />

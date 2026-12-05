@@ -1,9 +1,11 @@
-import { NavLink, Outlet, useNavigate } from 'react-router'
+
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { logout, type Role } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import IdleTimeout from '@/components/IdleTimeout'
 
 type NavItem = { to: string; label: string; roles: Role[]; end?: boolean }
 
@@ -12,6 +14,8 @@ const navItems: NavItem[] = [
   { to: '/staff', label: 'Staff', roles: ['admin'] },
   { to: '/counseling', label: 'Counseling', roles: ['admin', 'psychologist'] },
   { to: '/remedial', label: 'Remedial', roles: ['admin', 'teacher'] },
+  { to: '/activity', label: 'Activity', roles: ['admin'] },
+
 ]
 
 /** Side menu on computers, bottom bar on phones. */
@@ -55,9 +59,9 @@ export default function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
         <header className="flex items-center gap-3 border-b px-4 py-3">
           <p className="font-semibold md:hidden">Markaz IHRAM</p>
-          <p className="ml-auto truncate text-sm text-muted-foreground">
+           <Link to="/profile" className="ml-auto truncate text-sm text-muted-foreground hover:text-foreground hover:underline">
             {user.name} · {roleLabels[user.role]}
-          </p>
+          </Link>
           <Button variant="outline" size="sm" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
             Log out
           </Button>
@@ -84,6 +88,7 @@ export default function AppShell() {
           </NavLink>
         ))}
       </nav>
+      <IdleTimeout />
     </div>
   )
 }

@@ -7,8 +7,10 @@ use App\Enums\ConsentBy;
 use App\Enums\Gender;
 use App\Enums\MaritalStatus;
 use App\Enums\Role;
+use App\Observers\CounselingClientActivityObserver;
 use Database\Factories\CounselingClientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +31,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'informant_report', 'diagnostic_formulation', 'therapeutic_plan', 'referred_to',
     'consent_by', 'consent_name',
 ])]
+#[ObservedBy([CounselingClientActivityObserver::class])]
 class CounselingClient extends Model
 {
     /** @use HasFactory<CounselingClientFactory> */

@@ -9,9 +9,13 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Observers\StaffActivityObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 
 #[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'designation', 'rci_crr_no', 'qualifications', 'work_history', 'languages'])]
 #[Hidden(['password', 'remember_token'])]
+#[ObservedBy([StaffActivityObserver::class])]
+
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

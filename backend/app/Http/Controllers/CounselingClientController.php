@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateCounselingClientRequest;
 use App\Http\Resources\CounselingClientListResource;
 use App\Http\Resources\CounselingClientResource;
 use App\Models\CounselingClient;
+use App\Support\ActivityLog;
 use App\Support\FamilyTree;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -85,8 +86,10 @@ class CounselingClientController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(CounselingClient $client)
+    public function show(Request $request, CounselingClient $client)
     {
+        ActivityLog::viewed('counseling', $client, $request->user(), ['file_no' => $client->file_no]);
+
         return new CounselingClientResource($client->load('psychologist:id,name'));
     }
 
