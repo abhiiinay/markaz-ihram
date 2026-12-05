@@ -1,25 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { getErrorMessage, getFieldErrors, type Role } from '@/lib/api'
-import { roleLabels, useMe } from '@/lib/auth'
-import { formatDateTime } from '@/lib/format'
+import { ArrowLeft } from 'lucide-react'
+import { getErrorMessage, getFieldErrors, type Role, type User } from '@/lib/api'
+import { roleLabels } from '@/lib/auth'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import FormField from '@/components/FormField'
-import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import {
-  createStaff,
-  deleteStaffPhoto,
-  getStaff,
-  sendStaffPasswordReset,
-  setStaffActive,
-  updateStaff,
-  uploadStaffPhoto,
-  type StaffInput,
-} from './api'
+import FormSection from '@/components/FormSection'
+import { ErrorNotice } from '@/components/Notice'
+import { createStaff, deleteStaffPhoto, getStaff, updateStaff, uploadStaffPhoto } from './api'
+import { buildChanges, describeChanges, toStaffInput } from './changes'
 import { LanguagesField, PhotoField, QualificationsField, WorkHistoryField } from './StaffProfileFields'
 import { staffSchema, type StaffFormValues } from './schema'
 
@@ -34,121 +27,134 @@ const designationExample: Record<Role, string> = {
   teacher: 'For example: Remedial Teacher',
 }
 
-/** Add a psychologist or a teacher (/staff/new/:type) or edit anyone (/staff/:id). */
+const emptyValues = (role: Role | undefined): StaffFormValues => ({
+  name: '',
+  email: '',
+  phone: '',
+  role: role as Role,
+  designation: '',
+  rci_crr_no: '',
+  qualifications: [],
+  work_history: [],
+  languages: [],
+})
+
+/** What the form shows for a saved account. Also what edits are compared against. */
+function valuesFromStaff(staff: User): StaffFormValues {
+  return {
+    name: staff.name,
+    email: staff.email,
+    phone: staff.phone ?? '',
+    role: staff.role,
+    designation: staff.designation ?? '',
+    rci_crr_no: staff.rci_crr_no ?? '',
+    qualifications: staff.qualifications.map((q) => ({ ...q, year: String(q.year) })),
+    work_history: staff.work_history.map((j) => ({
+      ...j,
+      from_year: String(j.from_year),
+      to_year: j.to_year === null ? '' : String(j.to_year),
+    })),
+    languages: staff.languages,
+  }
+}
+
+/** Add a psychologist or a teacher (/staff/new/:type) or edit anyone (/staff/:id/edit). */
 export default function StaffFormPage() {
   const params = useParams()
   // A new key gives each type, and each person, a fresh form.
-  return <StaffForm key={params.type ?? params.id} />
+  return <StaffFormLoader key={params.type ?? params.id} />
 }
 
-function StaffForm() {
+function StaffFormLoader() {
   const params = useParams()
   const newRole = roleFromType(params.type)
   const id = params.id ? Number(params.id) : null
-  const isNew = id === null
+
+  const staff = useQuery({
+    queryKey: ['staff', 'detail', id],
+    queryFn: () => getStaff(id!),
+    enabled: id !== null,
+    // The form is filled once from the saved account; it must not change under the admin's hands.
+    refetchOnWindowFocus: false,
+  })
+
+  if (id === null) {
+    return newRole ? <StaffForm saved={null} role={newRole} /> : <Navigate to="/staff/new" replace />
+  }
+  if (staff.isPending) return <p className="text-muted-foreground">Loading…</p>
+  if (staff.isError) return <ErrorNotice>{getErrorMessage(staff.error)}</ErrorNotice>
+  return <StaffForm saved={staff.data} role={staff.data.role} />
+}
+
+function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
+  const isNew = saved === null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const me = useMe()
-  const isSelf = !isNew && me.data?.id === id
   const location = useLocation()
-  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(
     (location.state as { error?: string } | null)?.error ?? null,
   )
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoRemoved, setPhotoRemoved] = useState(false)
 
-  const staff = useQuery({
-    queryKey: ['staff', 'detail', id],
-    queryFn: () => getStaff(id!),
-    enabled: !isNew,
-  })
+  // What the form started with: empty for a new account, the saved values for an edit.
+  const [original] = useState<StaffFormValues>(() => (saved ? valuesFromStaff(saved) : emptyValues(role)))
 
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema),
-    defaultValues: {
-      name: '',
-      email: '',
-      phone: '',
-      role: newRole ?? undefined,
-      designation: '',
-      rci_crr_no: '',
-      qualifications: [],
-      work_history: [],
-      languages: [],
-    },
+    defaultValues: original,
   })
   const errors = form.formState.errors
-  // The role is never chosen: it comes from the type picked when adding, or from the account.
-  const role: Role | undefined = isNew ? (newRole ?? undefined) : staff.data?.role
   const nameValue = useWatch({ control: form.control, name: 'name' })
+  const current = useWatch({ control: form.control }) as StaffFormValues
   const profileRequired = role !== 'admin'
 
-  useEffect(() => {
-    if (staff.data) {
-      form.reset({
-        name: staff.data.name,
-        email: staff.data.email,
-        phone: staff.data.phone ?? '',
-        role: staff.data.role,
-        designation: staff.data.designation ?? '',
-        rci_crr_no: staff.data.rci_crr_no ?? '',
-        qualifications: staff.data.qualifications.map((q) => ({ ...q, year: String(q.year) })),
-        work_history: staff.data.work_history.map((j) => ({
-          ...j,
-          from_year: String(j.from_year),
-          to_year: j.to_year === null ? '' : String(j.to_year),
-        })),
-        languages: staff.data.languages,
-      })
-    }
-  }, [staff.data, form])
+  // Editing: work out exactly what the admin changed.
+  const changes = isNew ? {} : buildChanges(current, original)
+  const photoChanged = !isNew && (photoFile !== null || (photoRemoved && !!saved.photo_url))
+  const hasChanges = Object.keys(changes).length > 0 || photoChanged
 
   const save = useMutation({
     mutationFn: async (values: StaffFormValues) => {
-      const input: StaffInput = {
-        name: values.name,
-        email: values.email,
-        phone: values.phone === '' ? null : values.phone,
-        role: values.role,
-        designation: values.designation === '' ? null : values.designation,
-        rci_crr_no: values.role === 'psychologist' && values.rci_crr_no !== '' ? values.rci_crr_no : null,
-        qualifications: values.qualifications.map((q) => ({ ...q, year: Number(q.year) })),
-        work_history: values.work_history.map((j) => ({
-          ...j,
-          from_year: Number(j.from_year),
-          to_year: j.to_year === '' ? null : Number(j.to_year),
-        })),
-        languages: values.languages,
+      let account: User
+      if (isNew) {
+        account = await createStaff(toStaffInput(values))
+      } else {
+        // Only the changed fields go to the server; if only the photo changed, the account is left alone.
+        const sent = buildChanges(values, original)
+        account = Object.keys(sent).length > 0 ? await updateStaff(saved.id, sent) : saved
       }
-      const saved = isNew ? await createStaff(input) : await updateStaff(id, input)
 
       // The photo goes up after the account is saved. If it fails, the rest stays saved.
       let photoError: string | null = null
       try {
-        if (photoFile) await uploadStaffPhoto(saved.id, photoFile)
-        else if (photoRemoved && staff.data?.photo_url) await deleteStaffPhoto(saved.id)
+        if (photoFile) await uploadStaffPhoto(account.id, photoFile)
+        else if (photoRemoved && saved?.photo_url) await deleteStaffPhoto(account.id)
       } catch (e) {
         photoError = getErrorMessage(e)
       }
-      return { saved, photoError }
+      return { account, photoError }
     },
-    onSuccess: async ({ saved, photoError }) => {
+    onSuccess: async ({ account, photoError }, values) => {
       await queryClient.invalidateQueries({ queryKey: ['staff'] })
       if (photoError) {
-        // Stay on the account so the photo can be tried again.
-        navigate(`/staff/${saved.id}`, {
+        // Show the account, where the photo can be tried again from Edit.
+        navigate(`/staff/${account.id}`, {
           replace: true,
           state: { error: `The account was saved, but the photo could not be uploaded: ${photoError}` },
         })
-        setPhotoFile(null)
-        setError(`The account was saved, but the photo could not be uploaded: ${photoError}`)
         return
       }
-      const message = isNew
-        ? `Account created for ${saved.name}. A link to choose their password was emailed to ${saved.email}.`
-        : `Saved changes to ${saved.name}.`
-      navigate('/staff', { state: { notice: message } })
+      if (isNew) {
+        navigate('/staff', {
+          state: {
+            notice: `Account created for ${account.name}. A link to choose their password was emailed to ${account.email}.`,
+          },
+        })
+        return
+      }
+      const what = describeChanges(buildChanges(values, original), photoChanged)
+      navigate(`/staff/${account.id}`, { state: { notice: `Updated ${what} for ${account.name}.` } })
     },
     onError: (e) => {
       const fieldErrors = getFieldErrors(e)
@@ -160,103 +166,78 @@ function StaffForm() {
     },
   })
 
-  const toggleActive = useMutation({
-    mutationFn: (active: boolean) => setStaffActive(id!, active),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(['staff', 'detail', id], updated)
-      await queryClient.invalidateQueries({ queryKey: ['staff', 'list'] })
-      setNotice(updated.is_active ? 'Account activated.' : 'Account deactivated. They have been signed out everywhere.')
-    },
-    onError: (e) => setError(getErrorMessage(e)),
-  })
-
-  const resetLink = useMutation({
-    mutationFn: () => sendStaffPasswordReset(id!),
-    onSuccess: (message) => setNotice(message),
-    onError: (e) => setError(getErrorMessage(e)),
-  })
-
-  if (isNew && !newRole) return <Navigate to="/staff/new" replace />
-  if (!isNew && staff.isPending) return <p className="text-muted-foreground">Loading…</p>
-  if (!isNew && staff.isError) return <ErrorNotice>{getErrorMessage(staff.error)}</ErrorNotice>
-
-  function changeStatus() {
-    if (!staff.data) return
-    setNotice(null)
-    setError(null)
-    if (staff.data.is_active) {
-      const ok = window.confirm(
-        `Deactivate ${staff.data.name}? They will be signed out and cannot log in until you activate them again.`,
-      )
-      if (!ok) return
-    }
-    toggleActive.mutate(!staff.data.is_active)
-  }
+  const backTo = isNew ? '/staff' : `/staff/${saved.id}`
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <Link to="/staff" className="text-sm text-muted-foreground hover:underline">
-          ← Staff
+        <Link to={backTo} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          {isNew ? 'Staff' : saved.name}
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">
-          {isNew && role ? `Add ${roleLabels[role].toLowerCase()}` : staff.data?.name}
+          {isNew ? `Add ${roleLabels[role].toLowerCase()}` : `Edit ${saved.name}`}
         </h1>
-        {role && <p className="text-sm text-muted-foreground">{roleLabels[role]}</p>}
+        <p className="text-sm text-muted-foreground">
+          {isNew ? roleLabels[role] : `${roleLabels[role]} · only the fields you change are saved`}
+        </p>
       </div>
 
-      {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
       <form
         noValidate
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={form.handleSubmit((values) => {
-          setNotice(null)
           setError(null)
+          if (!isNew && !hasChanges) return setError('You have not changed anything.')
           save.mutate(values)
         })}
       >
-        <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
-          <Input id="name" autoComplete="name" {...form.register('name')} />
-        </FormField>
-
-        <FormField label="Email" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" {...form.register('email')} />
-        </FormField>
-
-        <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits, optional">
-          <Input id="phone" inputMode="numeric" autoComplete="tel" {...form.register('phone')} />
-        </FormField>
-
-        <FormField
-          label="Designation"
-          htmlFor="designation"
-          error={errors.designation?.message}
-          hint={role ? designationExample[role] : undefined}
-        >
-          <Input id="designation" {...form.register('designation')} />
-        </FormField>
-
-        {role === 'psychologist' && (
-          <FormField
-            label="Rehabilitation Council of India (RCI) CRR No"
-            htmlFor="rci_crr_no"
-            error={errors.rci_crr_no?.message}
-            hint="Optional"
-          >
-            <Input id="rci_crr_no" autoComplete="off" {...form.register('rci_crr_no')} />
-          </FormField>
-        )}
-
+        {/* 1. Photo first, then the details in the order people expect to fill them. */}
         <PhotoField
           name={nameValue}
-          currentUrl={staff.data?.photo_url ?? null}
+          currentUrl={saved?.photo_url ?? null}
           file={photoFile}
           removed={photoRemoved}
           onFile={setPhotoFile}
           onRemove={setPhotoRemoved}
         />
+
+        <FormSection title="Basic details">
+          <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
+            <Input id="name" autoComplete="name" {...form.register('name')} />
+          </FormField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Email" htmlFor="email" error={errors.email?.message}>
+              <Input id="email" type="email" autoComplete="email" {...form.register('email')} />
+            </FormField>
+            <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits, optional">
+              <Input id="phone" inputMode="numeric" autoComplete="tel" {...form.register('phone')} />
+            </FormField>
+          </div>
+        </FormSection>
+
+        <FormSection title="Professional details">
+          <FormField
+            label="Designation"
+            htmlFor="designation"
+            error={errors.designation?.message}
+            hint={designationExample[role]}
+          >
+            <Input id="designation" {...form.register('designation')} />
+          </FormField>
+          {role === 'psychologist' && (
+            <FormField
+              label="Rehabilitation Council of India (RCI) CRR No"
+              htmlFor="rci_crr_no"
+              error={errors.rci_crr_no?.message}
+              hint="Optional"
+            >
+              <Input id="rci_crr_no" autoComplete="off" {...form.register('rci_crr_no')} />
+            </FormField>
+          )}
+        </FormSection>
 
         <QualificationsField form={form} required={profileRequired} />
         <WorkHistoryField form={form} />
@@ -268,51 +249,20 @@ function StaffForm() {
           </p>
         )}
 
-        <div className="flex gap-2">
-          <Button type="submit" size="lg" disabled={save.isPending}>
+        <div className="sticky bottom-16 z-10 -mx-1 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 p-3 backdrop-blur md:bottom-0">
+          <Button type="submit" size="lg" disabled={save.isPending || (!isNew && !hasChanges)}>
             {save.isPending ? 'Saving…' : isNew ? 'Create account' : 'Save changes'}
           </Button>
-          <Link to="/staff" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+          <Link to={backTo} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
             Cancel
           </Link>
+          {!isNew && (
+            <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+              {hasChanges ? `Changed: ${describeChanges(changes, photoChanged)}` : 'No changes yet'}
+            </span>
+          )}
         </div>
       </form>
-
-      {!isNew && staff.data && (
-        <section className="space-y-3 rounded-lg border p-4">
-          <h2 className="font-semibold">Account</h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">Status</dt>
-            <dd>{staff.data.is_active ? 'Active' : 'Inactive'}</dd>
-            <dt className="text-muted-foreground">Last login</dt>
-            <dd>{formatDateTime(staff.data.last_login_at) ?? 'Never'}</dd>
-          </dl>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={resetLink.isPending}
-              onClick={() => {
-                setNotice(null)
-                setError(null)
-                resetLink.mutate()
-              }}
-            >
-              Send password reset link
-            </Button>
-            {!isSelf && (
-              <Button
-                type="button"
-                variant={staff.data.is_active ? 'destructive' : 'outline'}
-                disabled={toggleActive.isPending}
-                onClick={changeStatus}
-              >
-                {staff.data.is_active ? 'Deactivate' : 'Activate'}
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
     </div>
   )
 }

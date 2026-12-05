@@ -19,12 +19,46 @@ class UpdateStaffRequest extends FormRequest
         return true;
     }
 
+    /** The profile fields an edit may change. */
+    private const FIELDS = [
+        'name', 'email', 'phone', 'role', 'designation', 'rci_crr_no',
+        'qualifications', 'work_history', 'languages',
+    ];
+
+    /** @var list<string> The fields the caller actually sent. */
+    private array $sent = [];
+
+    /**
+     * An edit may send only what changed. Fields that were not sent keep their
+     * current value for validation (so the rules that depend on the role still
+     * work), but only the fields that were sent are saved: see changes().
+     */
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'email' => Str::lower(trim((string) $this->input('email'))),
-            'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
-        ]);
+        $this->sent = array_values(array_intersect(self::FIELDS, array_keys($this->all())));
+
+        $user = $this->route('user');
+        $current = collect(self::FIELDS)
+            ->reject(fn (string $field) => in_array($field, $this->sent, true))
+            ->mapWithKeys(fn (string $field) => [
+                $field => $field === 'role' ? $user->role->value : $user->{$field},
+            ])
+            ->all();
+
+        $this->merge($current);
+
+        if (in_array('email', $this->sent, true)) {
+            $this->merge(['email' => Str::lower(trim((string) $this->input('email')))]);
+        }
+        if (in_array('phone', $this->sent, true)) {
+            $this->merge(['phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null]);
+        }
+    }
+
+    /** Only the validated fields that were sent with the request. */
+    public function changes(): array
+    {
+        return array_intersect_key($this->validated(), array_flip($this->sent));
     }
 
     public function rules(): array

@@ -19,6 +19,19 @@ export type StaffInput = {
   languages: string[]
 }
 
+export type StaffCounts = {
+  total: number
+  active: number
+  inactive: number
+  roles: Record<Role, number>
+}
+
+/** Headcounts for the pills. They cover all staff, whatever the list is filtered by. */
+export async function getStaffCounts(): Promise<StaffCounts> {
+  const { data } = await api.get<{ data: StaffCounts }>('/api/users/counts')
+  return data.data
+}
+
 export async function listStaff(filters: StaffFilters): Promise<Paginated<User>> {
   const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''))
   const { data } = await api.get<Paginated<User>>('/api/users', { params: { ...params, per_page: 20 } })
@@ -35,8 +48,9 @@ export async function createStaff(input: StaffInput): Promise<User> {
   return data.data
 }
 
-export async function updateStaff(id: number, input: StaffInput): Promise<User> {
-  const { data } = await api.put<{ data: User }>(`/api/users/${id}`, input)
+/** Send only the fields that changed; the server leaves everything else as it is. */
+export async function updateStaff(id: number, changes: Partial<StaffInput>): Promise<User> {
+  const { data } = await api.patch<{ data: User }>(`/api/users/${id}`, changes)
   return data.data
 }
 

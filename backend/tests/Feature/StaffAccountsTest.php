@@ -454,3 +454,82 @@ it('does not require a designation for an admin', function () {
         ->postJson('/api/users', staffPayload(['role' => 'admin', 'designation' => null, 'qualifications' => [], 'languages' => []]))
         ->assertCreated();
 });
+
+// --- Saving only what changed ---------------------------------------------
+
+it('saves only the fields that were sent when editing', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create([
+        'name' => 'Aby',
+        'phone' => '9876543210',
+        'designation' => 'Remedial Teacher',
+        'qualifications' => [['degree' => 'B.Ed', 'institution' => 'Calicut University', 'year' => 2015]],
+        'languages' => ['Malayalam'],
+    ]);
+
+    $this->actingAs($admin)
+        ->patchJson("/api/users/{$staff->id}", ['phone' => '9123456780'])
+        ->assertOk()
+        ->assertJsonPath('data.phone', '9123456780')
+        ->assertJsonPath('data.name', 'Aby')
+        ->assertJsonPath('data.designation', 'Remedial Teacher');
+
+    $fresh = $staff->fresh();
+    expect($fresh->phone)->toBe('9123456780')
+        ->and($fresh->languages)->toBe(['Malayalam'])
+        ->and($fresh->qualifications)->toHaveCount(1)
+        ->and($fresh->role->value)->toBe('teacher');
+});
+
+it('can clear a single field without touching the rest', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create([
+        'phone' => '9876543210',
+        'designation' => 'Remedial Teacher',
+        'qualifications' => [['degree' => 'B.Ed', 'institution' => 'Calicut University', 'year' => 2015]],
+        'languages' => ['Malayalam'],
+    ]);
+
+    $this->actingAs($admin)->patchJson("/api/users/{$staff->id}", ['phone' => null])->assertOk();
+
+    expect($staff->fresh()->phone)->toBeNull()
+        ->and($staff->fresh()->designation)->toBe('Remedial Teacher');
+});
+
+it('still validates a field that is sent on its own', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create([
+        'designation' => 'Remedial Teacher',
+        'qualifications' => [['degree' => 'B.Ed', 'institution' => 'Calicut University', 'year' => 2015]],
+        'languages' => ['Malayalam'],
+    ]);
+
+    $this->actingAs($admin)->patchJson("/api/users/{$staff->id}", ['phone' => '123'])
+        ->assertJsonValidationErrors('phone');
+    $this->actingAs($admin)->patchJson("/api/users/{$staff->id}", ['languages' => []])
+        ->assertJsonValidationErrors('languages');
+});
+
+// --- Headcounts -------------------------------------------------------------
+
+it('counts staff by status and role for the admin', function () {
+    $admin = User::factory()->admin()->create();
+    User::factory()->psychologist()->count(2)->create();
+    User::factory()->teacher()->count(3)->create();
+    User::factory()->teacher()->inactive()->create();
+
+    $this->actingAs($admin)->getJson('/api/users/counts')
+        ->assertOk()
+        ->assertExactJson(['data' => [
+            'total' => 7,
+            'active' => 6,
+            'inactive' => 1,
+            'roles' => ['admin' => 1, 'psychologist' => 2, 'teacher' => 4],
+        ]]);
+});
+
+it('keeps the headcounts from non-admins', function (string $role) {
+    $user = User::factory()->create(['role' => $role]);
+
+    $this->actingAs($user)->getJson('/api/users/counts')->assertForbidden();
+})->with(['psychologist', 'teacher']);

@@ -10,6 +10,9 @@ import ComingSoonPage from '@/pages/ComingSoonPage'
 import StaffListPage from '@/features/staff/StaffListPage'
 import StaffFormPage from '@/features/staff/StaffFormPage'
 import StaffTypePage from '@/features/staff/StaffTypePage'
+import CounselingListPage from '@/features/counseling/CounselingListPage'
+import CounselingFormPage from '@/features/counseling/CounselingFormPage'
+import CounselingClientPage from '@/features/counseling/CounselingClientPage'
 
 /** Any other address: the user's own home route, or login. */
 function HomeRedirect() {
@@ -36,7 +39,10 @@ export default function App() {
             <Route path="/staff/:id" element={<StaffFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
-            <Route path="/counseling" element={<ComingSoonPage title="Counseling" />} />
+            <Route path="/counseling" element={<CounselingListPage />} />
+            <Route path="/counseling/new" element={<CounselingFormPage />} />
+            <Route path="/counseling/:id" element={<CounselingClientPage />} />
+            <Route path="/counseling/:id/edit" element={<CounselingFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
             <Route path="/remedial" element={<ComingSoonPage title="Remedial" />} />

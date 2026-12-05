@@ -4,10 +4,12 @@ type Props = {
   name: string
   photoUrl?: string | null
   className?: string
+  /** Size of the initials, for bigger avatars. */
+  textClass?: string
 }
 
 /** A round profile photo, or the person's initials when there is none. */
-export default function Avatar({ name, photoUrl, className = 'size-9' }: Props) {
+export default function Avatar({ name, photoUrl, className = 'size-9', textClass = 'text-xs' }: Props) {
   const [failed, setFailed] = useState(false)
   const initials =
     name
@@ -30,7 +32,7 @@ export default function Avatar({ name, photoUrl, className = 'size-9' }: Props) 
   return (
     <span
       aria-hidden="true"
-      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground`}
+      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-muted font-medium text-muted-foreground ${textClass}`}
     >
       {initials}
     </span>

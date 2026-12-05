@@ -53,6 +53,21 @@ class StaffController extends Controller
         return UserResource::collection($staff);
     }
 
+    /** Headcounts for the pills above the staff list; they ignore the list's filters. */
+    public function counts()
+    {
+        $byRole = User::query()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+
+        return response()->json(['data' => [
+            'total' => User::count(),
+            'active' => User::where('is_active', true)->count(),
+            'inactive' => User::where('is_active', false)->count(),
+            'roles' => collect(Role::cases())
+                ->mapWithKeys(fn (Role $role) => [$role->value => (int) ($byRole[$role->value] ?? 0)])
+                ->all(),
+        ]]);
+    }
+
     public function store(StoreStaffRequest $request)
     {
         // The admin never sets a password. The account gets a random one,
@@ -75,7 +90,8 @@ class StaffController extends Controller
 
     public function update(UpdateStaffRequest $request, User $user)
     {
-        $user->update($request->validated());
+        // Only what the admin changed is saved.
+        $user->update($request->changes());
 
         return new UserResource($user);
     }

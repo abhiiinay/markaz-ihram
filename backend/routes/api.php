@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CounselingClientController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\StaffController;
+use App\Models\CounselingClient;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -20,11 +22,19 @@ Route::middleware('auth:sanctum')->group(function () {
     // Staff accounts (admin only; see UserPolicy)
     Route::get('/users', [StaffController::class, 'index'])->can('viewAny', User::class);
     Route::post('/users', [StaffController::class, 'store'])->can('create', User::class);
+    Route::get('/users/counts', [StaffController::class, 'counts'])->can('viewAny', User::class);
     Route::get('/users/{user}', [StaffController::class, 'show'])->can('view', 'user');
     Route::put('/users/{user}', [StaffController::class, 'update'])->can('update', 'user');
+    Route::patch('/users/{user}', [StaffController::class, 'update'])->can('update', 'user');
     Route::patch('/users/{user}/status', [StaffController::class, 'updateStatus'])->can('changeStatus', 'user');
     Route::get('/users/{user}/photo', [StaffController::class, 'photo'])->can('viewPhoto', 'user');
     Route::post('/users/{user}/photo', [StaffController::class, 'storePhoto'])->can('managePhoto', 'user');
     Route::delete('/users/{user}/photo', [StaffController::class, 'destroyPhoto'])->can('managePhoto', 'user');
     Route::post('/users/{user}/password-reset', [StaffController::class, 'sendPasswordReset'])->can('sendPasswordReset', 'user');
+
+    // Counseling clients (admin: all; psychologist: own; see CounselingClientPolicy)
+    Route::get('/counseling/clients', [CounselingClientController::class, 'index'])->can('viewAny', CounselingClient::class);
+    Route::post('/counseling/clients', [CounselingClientController::class, 'store'])->can('create', CounselingClient::class);
+    Route::get('/counseling/clients/{client}', [CounselingClientController::class, 'show'])->can('view', 'client');
+    Route::put('/counseling/clients/{client}', [CounselingClientController::class, 'update'])->can('update', 'client');
 });
