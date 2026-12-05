@@ -1,4 +1,4 @@
-import { api, type Paginated, type Role, type User } from '@/lib/api'
+import { api, type Job, type Paginated, type Qualification, type Role, type User } from '@/lib/api'
 
 export type StaffFilters = {
   q: string
@@ -12,6 +12,11 @@ export type StaffInput = {
   email: string
   phone: string | null
   role: Role
+  designation: string | null
+  rci_crr_no: string | null
+  qualifications: Qualification[]
+  work_history: Job[]
+  languages: string[]
 }
 
 export async function listStaff(filters: StaffFilters): Promise<Paginated<User>> {
@@ -43,4 +48,16 @@ export async function setStaffActive(id: number, isActive: boolean): Promise<Use
 export async function sendStaffPasswordReset(id: number): Promise<string> {
   const { data } = await api.post<{ message: string }>(`/api/users/${id}/password-reset`)
   return data.message
+}
+
+export async function uploadStaffPhoto(id: number, photo: File): Promise<User> {
+  const body = new FormData()
+  body.append('photo', photo)
+  const { data } = await api.post<{ data: User }>(`/api/users/${id}/photo`, body)
+  return data.data
+}
+
+export async function deleteStaffPhoto(id: number): Promise<User> {
+  const { data } = await api.delete<{ data: User }>(`/api/users/${id}/photo`)
+  return data.data
 }

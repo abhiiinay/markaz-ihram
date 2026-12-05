@@ -1,32 +1,62 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { getErrorMessage, getFieldErrors, type Role } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import FormField, { selectClass } from '@/components/FormField'
+import FormField from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { createStaff, getStaff, sendStaffPasswordReset, setStaffActive, updateStaff, type StaffInput } from './api'
+import {
+  createStaff,
+  deleteStaffPhoto,
+  getStaff,
+  sendStaffPasswordReset,
+  setStaffActive,
+  updateStaff,
+  uploadStaffPhoto,
+  type StaffInput,
+} from './api'
+import { LanguagesField, PhotoField, QualificationsField, WorkHistoryField } from './StaffProfileFields'
 import { staffSchema, type StaffFormValues } from './schema'
 
-const fields = ['name', 'email', 'phone', 'role'] as const
-const roles = Object.keys(roleLabels) as Role[]
+/** The two kinds of staff the admin adds: the address says which form to show. */
+function roleFromType(type: string | undefined): Role | null {
+  return type === 'psychologist' || type === 'teacher' ? type : null
+}
 
-/** Add a staff member (/staff/new) or edit one (/staff/:id). */
+const designationExample: Record<Role, string> = {
+  admin: 'Optional',
+  psychologist: 'For example: Senior Counseling Psychologist',
+  teacher: 'For example: Remedial Teacher',
+}
+
+/** Add a psychologist or a teacher (/staff/new/:type) or edit anyone (/staff/:id). */
 export default function StaffFormPage() {
   const params = useParams()
+  // A new key gives each type, and each person, a fresh form.
+  return <StaffForm key={params.type ?? params.id} />
+}
+
+function StaffForm() {
+  const params = useParams()
+  const newRole = roleFromType(params.type)
   const id = params.id ? Number(params.id) : null
   const isNew = id === null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const me = useMe()
   const isSelf = !isNew && me.data?.id === id
+  const location = useLocation()
   const [notice, setNotice] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    (location.state as { error?: string } | null)?.error ?? null,
+  )
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoRemoved, setPhotoRemoved] = useState(false)
 
   const staff = useQuery({
     queryKey: ['staff', 'detail', id],
@@ -36,9 +66,23 @@ export default function StaffFormPage() {
 
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema),
-    defaultValues: { name: '', email: '', phone: '', role: undefined },
+    defaultValues: {
+      name: '',
+      email: '',
+      phone: '',
+      role: newRole ?? undefined,
+      designation: '',
+      rci_crr_no: '',
+      qualifications: [],
+      work_history: [],
+      languages: [],
+    },
   })
   const errors = form.formState.errors
+  // The role is never chosen: it comes from the type picked when adding, or from the account.
+  const role: Role | undefined = isNew ? (newRole ?? undefined) : staff.data?.role
+  const nameValue = useWatch({ control: form.control, name: 'name' })
+  const profileRequired = role !== 'admin'
 
   useEffect(() => {
     if (staff.data) {
@@ -47,17 +91,60 @@ export default function StaffFormPage() {
         email: staff.data.email,
         phone: staff.data.phone ?? '',
         role: staff.data.role,
+        designation: staff.data.designation ?? '',
+        rci_crr_no: staff.data.rci_crr_no ?? '',
+        qualifications: staff.data.qualifications.map((q) => ({ ...q, year: String(q.year) })),
+        work_history: staff.data.work_history.map((j) => ({
+          ...j,
+          from_year: String(j.from_year),
+          to_year: j.to_year === null ? '' : String(j.to_year),
+        })),
+        languages: staff.data.languages,
       })
     }
   }, [staff.data, form])
 
   const save = useMutation({
-    mutationFn: (values: StaffFormValues) => {
-      const input: StaffInput = { ...values, phone: values.phone === '' ? null : values.phone }
-      return isNew ? createStaff(input) : updateStaff(id, input)
+    mutationFn: async (values: StaffFormValues) => {
+      const input: StaffInput = {
+        name: values.name,
+        email: values.email,
+        phone: values.phone === '' ? null : values.phone,
+        role: values.role,
+        designation: values.designation === '' ? null : values.designation,
+        rci_crr_no: values.role === 'psychologist' && values.rci_crr_no !== '' ? values.rci_crr_no : null,
+        qualifications: values.qualifications.map((q) => ({ ...q, year: Number(q.year) })),
+        work_history: values.work_history.map((j) => ({
+          ...j,
+          from_year: Number(j.from_year),
+          to_year: j.to_year === '' ? null : Number(j.to_year),
+        })),
+        languages: values.languages,
+      }
+      const saved = isNew ? await createStaff(input) : await updateStaff(id, input)
+
+      // The photo goes up after the account is saved. If it fails, the rest stays saved.
+      let photoError: string | null = null
+      try {
+        if (photoFile) await uploadStaffPhoto(saved.id, photoFile)
+        else if (photoRemoved && staff.data?.photo_url) await deleteStaffPhoto(saved.id)
+      } catch (e) {
+        photoError = getErrorMessage(e)
+      }
+      return { saved, photoError }
     },
-    onSuccess: async (saved) => {
+    onSuccess: async ({ saved, photoError }) => {
       await queryClient.invalidateQueries({ queryKey: ['staff'] })
+      if (photoError) {
+        // Stay on the account so the photo can be tried again.
+        navigate(`/staff/${saved.id}`, {
+          replace: true,
+          state: { error: `The account was saved, but the photo could not be uploaded: ${photoError}` },
+        })
+        setPhotoFile(null)
+        setError(`The account was saved, but the photo could not be uploaded: ${photoError}`)
+        return
+      }
       const message = isNew
         ? `Account created for ${saved.name}. A link to choose their password was emailed to ${saved.email}.`
         : `Saved changes to ${saved.name}.`
@@ -66,9 +153,9 @@ export default function StaffFormPage() {
     onError: (e) => {
       const fieldErrors = getFieldErrors(e)
       if (!fieldErrors) return setError(getErrorMessage(e))
-      for (const name of fields) {
-        const message = fieldErrors[name]?.[0]
-        if (message) form.setError(name, { message })
+      // Keys such as "email" or "qualifications.0.year" match the form's field names.
+      for (const [name, messages] of Object.entries(fieldErrors)) {
+        if (messages[0]) form.setError(name as keyof StaffFormValues, { message: messages[0] })
       }
     },
   })
@@ -89,6 +176,7 @@ export default function StaffFormPage() {
     onError: (e) => setError(getErrorMessage(e)),
   })
 
+  if (isNew && !newRole) return <Navigate to="/staff/new" replace />
   if (!isNew && staff.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (!isNew && staff.isError) return <ErrorNotice>{getErrorMessage(staff.error)}</ErrorNotice>
 
@@ -111,7 +199,10 @@ export default function StaffFormPage() {
         <Link to="/staff" className="text-sm text-muted-foreground hover:underline">
           ← Staff
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">{isNew ? 'Add staff' : staff.data?.name}</h1>
+        <h1 className="mt-1 text-2xl font-semibold">
+          {isNew && role ? `Add ${roleLabels[role].toLowerCase()}` : staff.data?.name}
+        </h1>
+        {role && <p className="text-sm text-muted-foreground">{roleLabels[role]}</p>}
       </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
@@ -139,20 +230,37 @@ export default function StaffFormPage() {
         </FormField>
 
         <FormField
-          label="Role"
-          htmlFor="role"
-          error={errors.role?.message}
-          hint={isSelf ? 'You cannot change your own role.' : undefined}
+          label="Designation"
+          htmlFor="designation"
+          error={errors.designation?.message}
+          hint={role ? designationExample[role] : undefined}
         >
-          <select id="role" className={selectClass} {...form.register('role')}>
-            {!isSelf && <option value="">Select a role</option>}
-            {(isSelf ? (['admin'] as Role[]) : roles).map((role) => (
-              <option key={role} value={role}>
-                {roleLabels[role]}
-              </option>
-            ))}
-          </select>
+          <Input id="designation" {...form.register('designation')} />
         </FormField>
+
+        {role === 'psychologist' && (
+          <FormField
+            label="Rehabilitation Council of India (RCI) CRR No"
+            htmlFor="rci_crr_no"
+            error={errors.rci_crr_no?.message}
+            hint="Optional"
+          >
+            <Input id="rci_crr_no" autoComplete="off" {...form.register('rci_crr_no')} />
+          </FormField>
+        )}
+
+        <PhotoField
+          name={nameValue}
+          currentUrl={staff.data?.photo_url ?? null}
+          file={photoFile}
+          removed={photoRemoved}
+          onFile={setPhotoFile}
+          onRemove={setPhotoRemoved}
+        />
+
+        <QualificationsField form={form} required={profileRequired} />
+        <WorkHistoryField form={form} />
+        <LanguagesField form={form} required={profileRequired} />
 
         {isNew && (
           <p className="text-sm text-muted-foreground">

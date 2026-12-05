@@ -49,4 +49,18 @@ class UserPolicy
     {
         return $this->view($user, $staff);
     }
+
+    /** A photo is shown to the admin and to its owner only. */
+    public function viewPhoto(User $user, User $staff): Response
+    {
+        return $user->role === Role::Admin || $user->is($staff)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /** Photos are managed by the admin together with the rest of the account. */
+    public function managePhoto(User $user, User $staff): Response
+    {
+        return $this->view($user, $staff);
+    }
 }

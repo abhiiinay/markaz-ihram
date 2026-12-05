@@ -18,6 +18,14 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'phone' => $this->phone,
             'role' => $this->role,
+            'designation' => $this->designation,
+            'rci_crr_no' => $this->rci_crr_no,
+            'photo_url' => $this->photo_path
+                ? "/api/users/{$this->id}/photo".'?v='.$this->updated_at?->timestamp
+                : null,
+            'qualifications' => $this->qualifications ?? [],
+            'work_history' => $this->work_history ?? [],
+            'languages' => $this->languages ?? [],
             'is_active' => $this->is_active,
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

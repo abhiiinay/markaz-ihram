@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -103,5 +104,39 @@ class StaffController extends Controller
         }
 
         return response()->json(['message' => __($status)]);
+    }
+
+    /** Streams the photo from the private disk; only the admin and the owner get here. */
+    public function photo(User $user)
+    {
+        abort_unless($user->photo_path && Storage::exists($user->photo_path), 404);
+
+        return Storage::response($user->photo_path, null, ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    public function storePhoto(Request $request, User $user)
+    {
+        $request->validate([
+            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // 2 MB
+        ]);
+
+        $old = $user->photo_path;
+        $user->forceFill(['photo_path' => $request->file('photo')->store('staff-photos')])->save();
+
+        if ($old) {
+            Storage::delete($old);
+        }
+
+        return new UserResource($user);
+    }
+
+    public function destroyPhoto(User $user)
+    {
+        if ($user->photo_path) {
+            Storage::delete($user->photo_path);
+            $user->forceFill(['photo_path' => null])->save();
+        }
+
+        return new UserResource($user);
     }
 }

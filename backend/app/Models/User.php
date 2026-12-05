@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'designation', 'rci_crr_no', 'qualifications', 'work_history', 'languages'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,6 +30,9 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'role' => \App\Enums\Role::class,
+            'qualifications' => 'array',
+            'work_history' => 'array',
+            'languages' => 'array',
         ];
     }
 }

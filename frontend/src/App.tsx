@@ -9,6 +9,7 @@ import AdminHomePage from '@/pages/AdminHomePage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import StaffListPage from '@/features/staff/StaffListPage'
 import StaffFormPage from '@/features/staff/StaffFormPage'
+import StaffTypePage from '@/features/staff/StaffTypePage'
 
 /** Any other address: the user's own home route, or login. */
 function HomeRedirect() {
@@ -30,7 +31,8 @@ export default function App() {
           <Route path="/dashboard" element={<AdminHomePage />} />
           <Route element={<RequireAuth roles={['admin']} />}>
             <Route path="/staff" element={<StaffListPage />} />
-            <Route path="/staff/new" element={<StaffFormPage />} />
+            <Route path="/staff/new" element={<StaffTypePage />} />
+            <Route path="/staff/new/:type" element={<StaffFormPage />} />
             <Route path="/staff/:id" element={<StaffFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>

@@ -23,12 +23,22 @@ api.interceptors.response.use(undefined, (error) => {
 
 export type Role = 'admin' | 'psychologist' | 'teacher'
 
+export type Qualification = { degree: string; institution: string; year: number }
+
+export type Job = { organisation: string; role: string; from_year: number; to_year: number | null }
+
 export type User = {
   id: number
   name: string
   email: string
   phone: string | null
   role: Role
+  designation: string | null
+  rci_crr_no: string | null
+  photo_url: string | null
+  qualifications: Qualification[]
+  work_history: Job[]
+  languages: string[]
   is_active: boolean
   last_login_at: string | null
   created_at: string | null

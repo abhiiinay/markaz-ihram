@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { getErrorMessage, type Role, type User } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
+import Avatar from '@/components/Avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { selectClass } from '@/components/FormField'
@@ -126,13 +127,24 @@ export default function StaffListPage() {
                 {staff.data.data.map((user) => (
                   <tr key={user.id} className="border-t">
                     <td className="px-3 py-2">
-                      <Link to={`/staff/${user.id}`} className="font-medium hover:underline">
-                        {user.name}
-                      </Link>
-                      <div className="text-xs text-muted-foreground">{user.email}</div>
-                      <div className="text-xs text-muted-foreground sm:hidden">{roleLabels[user.role]}</div>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={user.name} photoUrl={user.photo_url} />
+                        <div className="min-w-0">
+                          <Link to={`/staff/${user.id}`} className="font-medium hover:underline">
+                            {user.name}
+                          </Link>
+                          <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                          <div className="text-xs text-muted-foreground sm:hidden">
+                            {roleLabels[user.role]}
+                            {user.designation && ` · ${user.designation}`}
+                          </div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="hidden px-3 py-2 sm:table-cell">{roleLabels[user.role]}</td>
+                    <td className="hidden px-3 py-2 sm:table-cell">
+                      {roleLabels[user.role]}
+                      {user.designation && <div className="text-xs text-muted-foreground">{user.designation}</div>}
+                    </td>
                     <td className="hidden px-3 py-2 md:table-cell">{user.phone ?? '—'}</td>
                     <td className="px-3 py-2">
                       <span

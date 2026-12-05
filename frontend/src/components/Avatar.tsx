@@ -1,0 +1,38 @@
+import { useState } from 'react'
+
+type Props = {
+  name: string
+  photoUrl?: string | null
+  className?: string
+}
+
+/** A round profile photo, or the person's initials when there is none. */
+export default function Avatar({ name, photoUrl, className = 'size-9' }: Props) {
+  const [failed, setFailed] = useState(false)
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join('') || '?'
+
+  if (photoUrl && !failed) {
+    return (
+      <img
+        src={photoUrl}
+        alt=""
+        onError={() => setFailed(true)}
+        className={`${className} shrink-0 rounded-full object-cover`}
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground`}
+    >
+      {initials}
+    </span>
+  )
+}

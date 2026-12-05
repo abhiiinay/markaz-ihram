@@ -23,5 +23,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{user}', [StaffController::class, 'show'])->can('view', 'user');
     Route::put('/users/{user}', [StaffController::class, 'update'])->can('update', 'user');
     Route::patch('/users/{user}/status', [StaffController::class, 'updateStatus'])->can('changeStatus', 'user');
+    Route::get('/users/{user}/photo', [StaffController::class, 'photo'])->can('viewPhoto', 'user');
+    Route::post('/users/{user}/photo', [StaffController::class, 'storePhoto'])->can('managePhoto', 'user');
+    Route::delete('/users/{user}/photo', [StaffController::class, 'destroyPhoto'])->can('managePhoto', 'user');
     Route::post('/users/{user}/password-reset', [StaffController::class, 'sendPasswordReset'])->can('sendPasswordReset', 'user');
 });

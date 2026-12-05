@@ -5,7 +5,9 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -22,6 +24,12 @@ function staffPayload(array $overrides = []): array
         'email' => 'fathima@markaz.test',
         'phone' => '9876543210',
         'role' => 'psychologist',
+        'designation' => 'Counseling Psychologist',
+        'qualifications' => [
+            ['degree' => 'MSc Clinical Psychology', 'institution' => 'University of Calicut', 'year' => 2016],
+        ],
+        'work_history' => [],
+        'languages' => ['Malayalam', 'English'],
     ], $overrides);
 }
 
@@ -272,4 +280,177 @@ it('rejects a reset with a wrong token', function () {
         'password' => 'a-long-new-password',
         'password_confirmation' => 'a-long-new-password',
     ])->assertJsonValidationErrors('email');
+});
+
+
+// --- Profile: qualifications, work history, languages ---------------------
+
+it('saves and returns qualifications, work history and languages', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload([
+        'work_history' => [
+            ['organisation' => 'Care Clinic', 'role' => 'Counsellor', 'from_year' => 2017, 'to_year' => 2020],
+            ['organisation' => 'Markaz', 'role' => 'Psychologist', 'from_year' => 2021, 'to_year' => null],
+        ],
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.qualifications.0.degree', 'MSc Clinical Psychology')
+        ->assertJsonPath('data.work_history.1.to_year', null)
+        ->assertJsonPath('data.languages', ['Malayalam', 'English'])
+        ->assertJsonPath('data.photo_url', null);
+
+    $staff = User::where('email', 'fathima@markaz.test')->firstOrFail();
+    expect($staff->languages)->toBe(['Malayalam', 'English'])
+        ->and($staff->work_history)->toHaveCount(2);
+});
+
+it('requires qualifications and languages for psychologists and teachers only', function (string $role) {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->postJson('/api/users', staffPayload(['role' => $role, 'qualifications' => [], 'languages' => []]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['qualifications', 'languages']);
+})->with(['psychologist', 'teacher']);
+
+it('does not require a profile for another admin', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->postJson('/api/users', staffPayload(['role' => 'admin', 'qualifications' => [], 'languages' => []]))
+        ->assertCreated();
+});
+
+it('validates profile entries', function (array $payload, string $field) {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload($payload))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+})->with([
+    'degree missing' => [['qualifications' => [['degree' => '', 'institution' => 'X', 'year' => 2016]]], 'qualifications.0.degree'],
+    'qualification year in the future' => [['qualifications' => [['degree' => 'BEd', 'institution' => 'X', 'year' => 2999]]], 'qualifications.0.year'],
+    'job ends before it starts' => [['work_history' => [['organisation' => 'X', 'role' => 'Y', 'from_year' => 2020, 'to_year' => 2018]]], 'work_history.0.to_year'],
+    'job without organisation' => [['work_history' => [['organisation' => '', 'role' => 'Y', 'from_year' => 2020]]], 'work_history.0.organisation'],
+    'same language twice' => [['languages' => ['Malayalam', 'malayalam']], 'languages.1'],
+]);
+
+it('updates the profile of an existing staff account', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create();
+
+    $this->actingAs($admin)
+        ->putJson("/api/users/{$staff->id}", staffPayload(['email' => $staff->email, 'role' => 'teacher', 'languages' => ['Hindi']]))
+        ->assertOk()
+        ->assertJsonPath('data.languages', ['Hindi']);
+});
+
+// --- Profile photo --------------------------------------------------------
+
+it('lets the admin upload, replace and remove a photo', function () {
+    Storage::fake('local');
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create();
+
+    $first = $this->actingAs($admin)
+        ->post("/api/users/{$staff->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
+        ->assertOk();
+    expect($first->json('data.photo_url'))->toContain("/api/users/{$staff->id}/photo");
+
+    $oldPath = $staff->fresh()->photo_path;
+    Storage::assertExists($oldPath);
+
+    $this->actingAs($admin)
+        ->post("/api/users/{$staff->id}/photo", ['photo' => UploadedFile::fake()->image('b.png')], ['Accept' => 'application/json'])
+        ->assertOk();
+    Storage::assertMissing($oldPath);
+    Storage::assertExists($staff->fresh()->photo_path);
+
+    $this->actingAs($admin)->deleteJson("/api/users/{$staff->id}/photo")
+        ->assertOk()
+        ->assertJsonPath('data.photo_url', null);
+    expect($staff->fresh()->photo_path)->toBeNull();
+});
+
+it('rejects photos that are not images or are too large', function (UploadedFile $file) {
+    Storage::fake('local');
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create();
+
+    $this->actingAs($admin)
+        ->post("/api/users/{$staff->id}/photo", ['photo' => $file], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('photo');
+})->with([
+    'a pdf' => fn () => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'),
+    'over 2 MB' => fn () => UploadedFile::fake()->image('big.jpg')->size(3000),
+]);
+
+it('shows a photo only to the admin and to its owner', function () {
+    Storage::fake('local');
+    $admin = User::factory()->admin()->create();
+    $owner = User::factory()->teacher()->create();
+    $other = User::factory()->psychologist()->create();
+
+    $this->actingAs($admin)
+        ->post("/api/users/{$owner->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
+        ->assertOk();
+
+    $this->actingAs($admin)->get("/api/users/{$owner->id}/photo")->assertOk();
+    $this->actingAs($owner)->get("/api/users/{$owner->id}/photo")->assertOk();
+    $this->actingAs($other)->get("/api/users/{$owner->id}/photo")->assertNotFound();
+});
+
+it('does not let non-admins change a photo', function () {
+    Storage::fake('local');
+    $teacher = User::factory()->teacher()->create();
+
+    $this->actingAs($teacher)
+        ->post("/api/users/{$teacher->id}/photo", ['photo' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])
+        ->assertNotFound();
+    $this->actingAs($teacher)->deleteJson("/api/users/{$teacher->id}/photo")->assertNotFound();
+});
+
+// --- Designation and RCI CRR number ---------------------------------------
+
+it('saves the designation and the RCI CRR number of a psychologist', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload(['rci_crr_no' => 'A12345']))
+        ->assertCreated()
+        ->assertJsonPath('data.designation', 'Counseling Psychologist')
+        ->assertJsonPath('data.rci_crr_no', 'A12345');
+});
+
+it('keeps the RCI CRR number optional for a psychologist', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload())
+        ->assertCreated()
+        ->assertJsonPath('data.rci_crr_no', null);
+});
+
+it('does not accept an RCI CRR number for a teacher', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload(['role' => 'teacher', 'rci_crr_no' => 'A12345']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('rci_crr_no');
+});
+
+it('requires a designation for psychologists and teachers only', function (string $role) {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload(['role' => $role, 'designation' => '']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('designation');
+})->with(['psychologist', 'teacher']);
+
+it('does not require a designation for an admin', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->postJson('/api/users', staffPayload(['role' => 'admin', 'designation' => null, 'qualifications' => [], 'languages' => []]))
+        ->assertCreated();
 });
