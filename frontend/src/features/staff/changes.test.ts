@@ -6,6 +6,7 @@ const saved: StaffFormValues = {
   name: 'Aby',
   email: 'aby@markaz.test',
   phone: '9876543210',
+  gender: 'male',
   role: 'teacher',
   designation: 'Remedial Teacher',
   rci_crr_no: '',
@@ -20,6 +21,10 @@ test('reports no changes for an untouched form', () => {
 
 test('reports only the field that changed', () => {
   expect(buildChanges({ ...saved, phone: '9123456780' }, saved)).toEqual({ phone: '9123456780' })
+})
+
+test('sends a changed gender', () => {
+  expect(buildChanges({ ...saved, gender: 'female' }, saved)).toEqual({ gender: 'female' })
 })
 
 test('sends a cleared phone as null', () => {

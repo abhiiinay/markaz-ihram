@@ -21,7 +21,7 @@ class UpdateStaffRequest extends FormRequest
 
     /** The profile fields an edit may change. */
     private const FIELDS = [
-        'name', 'email', 'phone', 'role', 'designation', 'rci_crr_no',
+        'name', 'email', 'phone', 'gender', 'role', 'designation', 'rci_crr_no',
         'qualifications', 'work_history', 'languages',
     ];
 
@@ -41,7 +41,7 @@ class UpdateStaffRequest extends FormRequest
         $current = collect(self::FIELDS)
             ->reject(fn (string $field) => in_array($field, $this->sent, true))
             ->mapWithKeys(fn (string $field) => [
-                $field => $field === 'role' ? $user->role->value : $user->{$field},
+                $field => $user->{$field} instanceof \BackedEnum ? $user->{$field}->value : $user->{$field},
             ])
             ->all();
 
@@ -53,6 +53,15 @@ class UpdateStaffRequest extends FormRequest
         if (in_array('phone', $this->sent, true)) {
             $this->merge(['phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null]);
         }
+    }
+
+    /**
+     * Accounts made before gender was asked for have none. Editing such an
+     * account without touching gender still works; sending one checks it.
+     */
+    protected function requiresGender(): bool
+    {
+        return in_array('gender', $this->sent, true);
     }
 
     /** Only the validated fields that were sent with the request. */

@@ -5,10 +5,10 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
 import { getErrorMessage, getFieldErrors, type Role, type User } from '@/lib/api'
-import { roleLabels } from '@/lib/auth'
+import { roleLabels, staffGenderLabels } from '@/lib/auth'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import FormField from '@/components/FormField'
+import FormField, { selectClass } from '@/components/FormField'
 import FormSection from '@/components/FormSection'
 import { ErrorNotice } from '@/components/Notice'
 import { createStaff, deleteStaffPhoto, getStaff, updateStaff, uploadStaffPhoto } from './api'
@@ -31,6 +31,7 @@ const emptyValues = (role: Role | undefined): StaffFormValues => ({
   name: '',
   email: '',
   phone: '',
+  gender: '',
   role: role as Role,
   designation: '',
   rci_crr_no: '',
@@ -45,6 +46,7 @@ function valuesFromStaff(staff: User): StaffFormValues {
     name: staff.name,
     email: staff.email,
     phone: staff.phone ?? '',
+    gender: staff.gender ?? '',
     role: staff.role,
     designation: staff.designation ?? '',
     rci_crr_no: staff.rci_crr_no ?? '',
@@ -205,9 +207,26 @@ function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
         />
 
         <FormSection title="Basic details">
-          <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
-            <Input id="name" autoComplete="name" {...form.register('name')} />
-          </FormField>
+          <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+            <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
+              <Input id="name" autoComplete="name" {...form.register('name')} />
+            </FormField>
+            <FormField
+              label="Gender"
+              htmlFor="gender"
+              error={errors.gender?.message}
+              hint={profileRequired ? undefined : 'Optional'}
+            >
+              <select id="gender" className={selectClass} {...form.register('gender')}>
+                <option value="">Choose…</option>
+                {(Object.keys(staffGenderLabels) as (keyof typeof staffGenderLabels)[]).map((g) => (
+                  <option key={g} value={g}>
+                    {staffGenderLabels[g]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Email" htmlFor="email" error={errors.email?.message}>
               <Input id="email" type="email" autoComplete="email" {...form.register('email')} />

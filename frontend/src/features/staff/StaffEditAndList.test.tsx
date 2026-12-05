@@ -31,6 +31,7 @@ const aby: User = {
   name: 'Aby Thomas',
   email: 'aby@markaz.test',
   phone: '9876543210',
+  gender: 'male',
   role: 'teacher',
   designation: 'Remedial Teacher',
   rci_crr_no: null,
@@ -88,6 +89,7 @@ test('shows each staff member as a card that opens their details', async () => {
 
   const card = (await screen.findByRole('heading', { name: 'Aby Thomas' })).closest('article')!
   expect(within(card).getByText('aby@markaz.test')).toBeInTheDocument()
+  expect(within(card).getByText('Male')).toBeInTheDocument()
   expect(within(card).getByText('Active')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Fathima Rahman' }).closest('article')).toHaveTextContent('Inactive')
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -129,6 +131,7 @@ test('shows the full details of a staff member with an Edit button', async () =>
   expect(screen.getByText('Calicut University · 2015')).toBeInTheDocument()
   expect(screen.getByText(/Care Clinic · 2017 – Present/)).toBeInTheDocument()
   expect(screen.getByText('English')).toBeInTheDocument()
+  expect(screen.getByText('Male')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Edit/ })).toHaveAttribute('href', '/staff/5/edit')
 })
 
@@ -155,6 +158,24 @@ test('sends only the field that was changed', async () => {
   expect(await screen.findByText('Updated phone for Aby Thomas.')).toBeInTheDocument()
   expect(updateStaff).toHaveBeenCalledTimes(1)
   expect(updateStaff).toHaveBeenCalledWith(5, { phone: '9123456780' })
+})
+
+test('asks for the gender when editing an older account that has none', async () => {
+  vi.mocked(getStaff).mockResolvedValue({ ...aby, gender: null })
+  const user = userEvent.setup()
+  renderAt('/staff/5/edit')
+
+  const phone = await screen.findByLabelText('Phone')
+  await user.clear(phone)
+  await user.type(phone, '9123456780')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Choose the gender')).toBeInTheDocument()
+  expect(updateStaff).not.toHaveBeenCalled()
+
+  await user.selectOptions(screen.getByLabelText('Gender'), 'male')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Updated phone and gender for Aby Thomas.')).toBeInTheDocument()
+  expect(updateStaff).toHaveBeenCalledWith(5, { phone: '9123456780', gender: 'male' })
 })
 
 test('does not call the account update when only the photo changed', async () => {

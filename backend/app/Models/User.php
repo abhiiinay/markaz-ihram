@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use App\Observers\StaffActivityObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'designation', 'rci_crr_no', 'qualifications', 'work_history', 'languages'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'gender', 'role', 'is_active', 'designation', 'rci_crr_no', 'qualifications', 'work_history', 'languages'])]
 #[Hidden(['password', 'remember_token'])]
 #[ObservedBy([StaffActivityObserver::class])]
 
@@ -34,6 +34,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'role' => \App\Enums\Role::class,
+            'gender' => \App\Enums\Gender::class,
             'qualifications' => 'array',
             'work_history' => 'array',
             'languages' => 'array',

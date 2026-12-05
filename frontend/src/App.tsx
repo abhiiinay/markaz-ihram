@@ -9,6 +9,7 @@ import AdminHomePage from '@/pages/AdminHomePage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import StaffListPage from '@/features/staff/StaffListPage'
 import StaffFormPage from '@/features/staff/StaffFormPage'
+import StaffDetailPage from '@/features/staff/StaffDetailPage'
 import StaffTypePage from '@/features/staff/StaffTypePage'
 import CounselingListPage from '@/features/counseling/CounselingListPage'
 import CounselingFormPage from '@/features/counseling/CounselingFormPage'
@@ -41,7 +42,8 @@ export default function App() {
             <Route path="/staff" element={<StaffListPage />} />
             <Route path="/staff/new" element={<StaffTypePage />} />
             <Route path="/staff/new/:type" element={<StaffFormPage />} />
-            <Route path="/staff/:id" element={<StaffFormPage />} />
+            <Route path="/staff/:id" element={<StaffDetailPage />} />
+            <Route path="/staff/:id/edit" element={<StaffFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
             <Route path="/counseling" element={<CounselingListPage />} />

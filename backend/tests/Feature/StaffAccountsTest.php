@@ -23,6 +23,7 @@ function staffPayload(array $overrides = []): array
         'name' => 'Fathima Rahman',
         'email' => 'fathima@markaz.test',
         'phone' => '9876543210',
+        'gender' => 'female',
         'role' => 'psychologist',
         'designation' => 'Counseling Psychologist',
         'qualifications' => [
@@ -533,3 +534,62 @@ it('keeps the headcounts from non-admins', function (string $role) {
 
     $this->actingAs($user)->getJson('/api/users/counts')->assertForbidden();
 })->with(['psychologist', 'teacher']);
+
+// --- Gender ----------------------------------------------------------------
+
+it('saves and returns the gender of a new psychologist or teacher', function (string $role) {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload(['role' => $role, 'gender' => 'male']))
+        ->assertCreated()
+        ->assertJsonPath('data.gender', 'male');
+
+    expect(User::where('email', 'fathima@markaz.test')->first()->gender)->toBe(\App\Enums\Gender::Male);
+})->with(['psychologist', 'teacher']);
+
+it('requires a gender for psychologists and teachers only', function (string $role, bool $required) {
+    $admin = User::factory()->admin()->create();
+    $payload = staffPayload(['role' => $role]);
+    unset($payload['gender']);
+
+    $response = $this->actingAs($admin)->postJson('/api/users', $payload);
+
+    $required ? $response->assertJsonValidationErrors('gender') : $response->assertCreated();
+})->with([
+    'psychologist' => ['psychologist', true],
+    'teacher' => ['teacher', true],
+    'admin' => ['admin', false],
+]);
+
+it('rejects a gender it does not know', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->postJson('/api/users', staffPayload(['gender' => 'robot']))
+        ->assertJsonValidationErrors('gender');
+});
+
+it('still edits an older account that has no gender yet, and sets it when sent', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->psychologist()->create([
+        'designation' => 'Counseling Psychologist',
+        'qualifications' => [['degree' => 'MSc', 'institution' => 'Calicut', 'year' => 2016]],
+        'languages' => ['Malayalam'],
+    ]);
+    expect($staff->gender)->toBeNull();
+
+    $this->actingAs($admin)->patchJson("/api/users/{$staff->id}", ['phone' => '9123456780'])->assertOk();
+    $this->patchJson("/api/users/{$staff->id}", ['gender' => null])->assertJsonValidationErrors('gender');
+    $this->patchJson("/api/users/{$staff->id}", ['gender' => 'female'])
+        ->assertOk()
+        ->assertJsonPath('data.gender', 'female');
+});
+
+it('logs a gender change with the old and new value', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create(['gender' => 'male', 'designation' => 'Remedial Teacher',
+        'qualifications' => [['degree' => 'B.Ed', 'institution' => 'Calicut', 'year' => 2015]], 'languages' => ['English']]);
+
+    $this->actingAs($admin)->patchJson("/api/users/{$staff->id}", ['gender' => 'female'])->assertOk();
+
+    $this->getJson('/api/activity?kind=staff')->assertJsonPath('data.0.details', ['Gender: Male → Female']);
+});

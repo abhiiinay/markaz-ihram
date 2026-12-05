@@ -2,14 +2,17 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Enums\Gender;
 use App\Enums\Role;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
  * Profile rules shared by the create and edit staff requests.
  *
- * Counseling psychologists and remedial teachers must have a designation, at
- * least one qualification and one language; for the admin both are optional.
+ * Counseling psychologists and remedial teachers must have a gender, a
+ * designation, at least one qualification and one language; for the admin
+ * these are optional.
  * Work history is always optional. The photo has its own upload route.
  */
 trait ValidatesStaffProfile
@@ -19,6 +22,11 @@ trait ValidatesStaffProfile
         $year = ['integer', 'between:1950,'.now()->year];
 
         return [
+            'gender' => array_values(array_filter([
+                $this->requiresGender() ? 'required_unless:role,'.Role::Admin->value : null,
+                'nullable',
+                Rule::enum(Gender::class),
+            ])),
             'designation' => ['required_unless:role,'.Role::Admin->value, 'nullable', 'string', 'max:100'],
             // Only counseling psychologists have an RCI registration.
             'rci_crr_no' => ['nullable', 'string', 'max:50', 'prohibited_unless:role,'.Role::Psychologist->value],
@@ -37,6 +45,12 @@ trait ValidatesStaffProfile
             'languages' => ['required_unless:role,'.Role::Admin->value, 'nullable', 'array', 'max:15'],
             'languages.*' => ['required', 'string', 'max:50', 'distinct:ignore_case'],
         ];
+    }
+
+    /** Whether this request must carry a gender (for a psychologist or teacher). */
+    protected function requiresGender(): bool
+    {
+        return true;
     }
 
     /** A job cannot end before it started. */

@@ -38,6 +38,7 @@ export const staffSchema = z
     name: z.string().trim().min(1, 'Enter a name').max(255, 'Use at most 255 characters'),
     email: z.string().trim().pipe(z.email('Enter a valid email')),
     phone: z.string().trim().regex(/^(\d{10})?$/, 'Enter 10 digits, or leave it empty'),
+    gender: z.enum(['', 'male', 'female', 'other']),
     role: z.enum(['admin', 'psychologist', 'teacher'], { error: 'Choose a role' }),
     designation: z.string().trim().max(100, 'Use at most 100 characters'),
     rci_crr_no: z.string().trim().max(50, 'Use at most 50 characters'),
@@ -48,6 +49,9 @@ export const staffSchema = z
   .superRefine((values, ctx) => {
     // Psychologists and teachers need these; for the admin they are optional.
     if (values.role !== 'admin') {
+      if (values.gender === '') {
+        ctx.addIssue({ code: 'custom', path: ['gender'], message: 'Choose the gender' })
+      }
       if (values.designation === '') {
         ctx.addIssue({ code: 'custom', path: ['designation'], message: 'Enter the designation' })
       }

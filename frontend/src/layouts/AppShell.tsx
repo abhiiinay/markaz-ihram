@@ -58,7 +58,7 @@ export default function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
         <header className="flex items-center gap-3 border-b px-4 py-3">
-          <p className="font-semibold md:hidden">Markaz IHRAM</p>
+          <p className="shrink-0 font-semibold whitespace-nowrap md:hidden">Markaz IHRAM</p>
            <Link to="/profile" className="ml-auto truncate text-sm text-muted-foreground hover:text-foreground hover:underline">
             {user.name} · {roleLabels[user.role]}
           </Link>

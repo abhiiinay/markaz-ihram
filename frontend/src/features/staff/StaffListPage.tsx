@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Mail, Pencil, Phone } from 'lucide-react'
+import { Clock, Mail, Pencil, Phone } from 'lucide-react'
 import { getErrorMessage, type Role, type User } from '@/lib/api'
-import { roleLabels, useMe } from '@/lib/auth'
+import { roleLabels, staffGenderLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import Avatar from '@/components/Avatar'
@@ -175,7 +175,7 @@ export default function StaffListPage() {
               No staff match these filters.
             </p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-4">
               {staff.data.data.map((user) => (
                 <li key={user.id}>
                   <StaffCard
@@ -221,8 +221,9 @@ export default function StaffListPage() {
 }
 
 /**
- * One staff member. The whole card opens their details: the name is the link,
- * stretched over the card, and the buttons sit above it so they work on their own.
+ * One staff member, as a narrow, tall card: photo on top, then who they are,
+ * how to reach them, and the actions. The whole card opens their details: the
+ * name is the link, stretched over the card; the buttons sit above it.
  */
 function StaffCard({
   user,
@@ -238,70 +239,77 @@ function StaffCard({
   return (
     <article
       className={cn(
-        'relative flex h-full flex-col gap-3 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring/50',
+        'relative flex h-full min-h-[22rem] flex-col rounded-xl border bg-card transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring/50',
         !user.is_active && 'bg-muted/30',
       )}
     >
-      <div className="flex items-start gap-3">
-        <Avatar
-          name={user.name}
-          photoUrl={user.photo_url}
-          className={cn('size-14', !user.is_active && 'opacity-60')}
-          textClass="text-base"
-        />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold leading-tight">
-            <Link
-              to={`/staff/${user.id}`}
-              className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
-            >
-              {user.name}
-            </Link>
-          </h2>
-          <p className="truncate text-sm text-muted-foreground">{roleLabels[user.role]}</p>
-          {user.designation && <p className="truncate text-xs text-muted-foreground">{user.designation}</p>}
-        </div>
+      <div className="absolute top-3 right-3">
         <StatusPill active={user.is_active} />
       </div>
 
-      <dl className="space-y-1 text-sm">
-        <div className="flex items-center gap-2 text-muted-foreground">
+      <div className="flex flex-col items-center gap-1 px-4 pt-7 pb-4 text-center">
+        <Avatar
+          name={user.name}
+          photoUrl={user.photo_url}
+          className={cn('mb-2 size-20', !user.is_active && 'opacity-60')}
+          textClass="text-2xl"
+        />
+        <h2 className="w-full truncate font-semibold leading-tight">
+          <Link
+            to={`/staff/${user.id}`}
+            className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+          >
+            {user.name}
+          </Link>
+        </h2>
+        <p className="w-full truncate text-sm text-muted-foreground">{roleLabels[user.role]}</p>
+        {user.designation && <p className="w-full truncate text-xs text-muted-foreground">{user.designation}</p>}
+        {user.gender && (
+          <span className="mt-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
+            {staffGenderLabels[user.gender]}
+          </span>
+        )}
+      </div>
+
+      <dl className="space-y-1.5 border-t px-4 py-3 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2">
           <Mail className="size-3.5 shrink-0" aria-hidden="true" />
           <dt className="sr-only">Email</dt>
           <dd className="truncate">{user.email}</dd>
         </div>
-        <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="flex items-center gap-2">
           <Phone className="size-3.5 shrink-0" aria-hidden="true" />
           <dt className="sr-only">Phone</dt>
           <dd>{user.phone ?? '—'}</dd>
         </div>
+        <div className="flex items-center gap-2">
+          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+          <dt className="sr-only">Last login</dt>
+          <dd className="truncate text-xs">Last login: {formatDateTime(user.last_login_at) ?? 'Never'}</dd>
+        </div>
       </dl>
 
-      <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
-        <span className="min-w-0 truncate text-xs text-muted-foreground">
-          Last login: {formatDateTime(user.last_login_at) ?? 'Never'}
-        </span>
-        <div className="relative z-10 flex shrink-0 gap-2">
-          <Link
-            to={`/staff/${user.id}/edit`}
-            aria-label={`Edit ${user.name}`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+      <div className="relative z-10 mt-auto flex gap-2 border-t p-3">
+        <Link
+          to={`/staff/${user.id}/edit`}
+          aria-label={`Edit ${user.name}`}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-1')}
+        >
+          <Pencil aria-hidden="true" />
+          Edit
+        </Link>
+        {!isSelf && (
+          <Button
+            size="sm"
+            className="flex-1"
+            variant={user.is_active ? 'destructive' : 'outline'}
+            disabled={busy}
+            aria-label={`${user.is_active ? 'Deactivate' : 'Activate'} ${user.name}`}
+            onClick={onToggle}
           >
-            <Pencil aria-hidden="true" />
-            Edit
-          </Link>
-          {!isSelf && (
-            <Button
-              size="sm"
-              variant={user.is_active ? 'destructive' : 'outline'}
-              disabled={busy}
-              aria-label={`${user.is_active ? 'Deactivate' : 'Activate'} ${user.name}`}
-              onClick={onToggle}
-            >
-              {user.is_active ? 'Deactivate' : 'Activate'}
-            </Button>
-          )}
-        </div>
+            {user.is_active ? 'Deactivate' : 'Activate'}
+          </Button>
+        )}
       </div>
     </article>
   )

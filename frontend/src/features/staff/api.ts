@@ -1,4 +1,4 @@
-import { api, type Job, type Paginated, type Qualification, type Role, type User } from '@/lib/api'
+import { api, type Job, type Paginated, type Qualification, type Role, type StaffGender, type User } from '@/lib/api'
 
 export type StaffFilters = {
   q: string
@@ -11,6 +11,7 @@ export type StaffInput = {
   name: string
   email: string
   phone: string | null
+  gender: StaffGender | null
   role: Role
   designation: string | null
   rci_crr_no: string | null

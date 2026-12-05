@@ -48,6 +48,7 @@ const created = {
   name: 'Fathima Rahman',
   email: 'fathima@markaz.test',
   phone: null,
+  gender: 'female' as const,
   role: 'psychologist' as const,
   designation: 'Counseling Psychologist',
   rci_crr_no: null,
@@ -63,6 +64,7 @@ const created = {
 async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Full name'), 'Fathima Rahman')
   await user.type(screen.getByLabelText('Email'), 'fathima@markaz.test')
+  await user.selectOptions(screen.getByLabelText('Gender'), 'female')
   await user.type(screen.getByLabelText('Designation'), 'Counseling Psychologist')
 }
 
@@ -124,7 +126,8 @@ test('asks for a designation, a qualification and a language, but not the work h
   await user.type(screen.getByLabelText('Email'), 'fathima@markaz.test')
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 
-  expect(await screen.findByText('Enter the designation')).toBeInTheDocument()
+  expect(await screen.findByText('Choose the gender')).toBeInTheDocument()
+  expect(screen.getByText('Enter the designation')).toBeInTheDocument()
   expect(screen.getByText('Add at least one qualification')).toBeInTheDocument()
   expect(screen.getByText('Choose at least one language')).toBeInTheDocument()
   expect(createStaff).not.toHaveBeenCalled()
@@ -170,6 +173,7 @@ test('creates a psychologist with the role set automatically', async () => {
     name: 'Fathima Rahman',
     email: 'fathima@markaz.test',
     phone: null,
+    gender: 'female',
     role: 'psychologist',
     designation: 'Counseling Psychologist',
     rci_crr_no: 'A12345',
@@ -187,6 +191,7 @@ test('creates a teacher without an RCI number', async () => {
 
   await user.type(screen.getByLabelText('Full name'), 'Aby')
   await user.type(screen.getByLabelText('Email'), 'aby@markaz.test')
+  await user.selectOptions(screen.getByLabelText('Gender'), 'male')
   await user.type(screen.getByLabelText('Designation'), 'Remedial Teacher')
   await user.click(screen.getByRole('button', { name: 'Add qualification' }))
   await user.type(screen.getByLabelText('Degree or course'), 'B.Ed')
@@ -197,7 +202,7 @@ test('creates a teacher without an RCI number', async () => {
 
   expect(await screen.findByText('Staff list')).toBeInTheDocument()
   expect(createStaff).toHaveBeenCalledWith(
-    expect.objectContaining({ role: 'teacher', designation: 'Remedial Teacher', rci_crr_no: null }),
+    expect.objectContaining({ role: 'teacher', gender: 'male', designation: 'Remedial Teacher', rci_crr_no: null }),
   )
 })
 
