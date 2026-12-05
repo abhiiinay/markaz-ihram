@@ -287,7 +287,7 @@ it('saves the family tree with parents, the client and siblings in order', funct
 
     $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload())
         ->assertCreated()
-        ->assertJsonPath('data.family_tree.father', ['name' => 'Abdul Kareem', 'age' => 52])
+        ->assertJsonPath('data.family_tree.father', ['name' => 'Abdul Kareem', 'age' => 52, 'deceased' => false])
         ->assertJsonPath('data.family_tree.mother.name', 'Sainaba')
         ->assertJsonPath('data.family_tree.children.0.is_client', true)
         ->assertJsonPath('data.family_tree.children.1.name', 'Fida')
@@ -319,7 +319,7 @@ it('drops empty sibling boxes and keeps no name on the client\'s box', function 
     ]]))
         ->assertCreated()
         ->assertJsonPath('data.family_tree.father', null)
-        ->assertJsonPath('data.family_tree.children', [['name' => null, 'age' => null, 'is_client' => true]])
+        ->assertJsonPath('data.family_tree.children', [['name' => null, 'age' => null, 'gender' => null, 'deceased' => false, 'is_client' => true]])
         ->assertJsonPath('data.family_tree.notes', null);
 });
 
@@ -351,3 +351,91 @@ it('validates the family tree', function (array $tree, string $field) {
     'impossible age' => [['father' => ['name' => 'Abdul Kareem', 'age' => 150]], 'family_tree.father.age'],
     'unknown part' => [['grandfather' => ['name' => 'Moideen']], 'family_tree'],
 ]);
+
+it('keeps a spouse and the client\'s own children for a married client', function () {
+    $psychologist = User::factory()->psychologist()->create();
+
+    $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload([
+        'marital_status' => 'married',
+        'family_tree' => [
+            'father' => ['name' => 'Abdul Kareem', 'age' => 70, 'deceased' => true],
+            'children' => [['is_client' => true]],
+            'spouse' => ['name' => 'Shahana', 'age' => 31, 'gender' => 'female'],
+            'own_children' => [
+                ['name' => 'Ameen', 'age' => 6, 'gender' => 'male'],
+                ['name' => 'Aysha', 'age' => 3, 'gender' => 'female'],
+            ],
+        ],
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.family_tree.father.deceased', true)
+        ->assertJsonPath('data.family_tree.spouse', ['name' => 'Shahana', 'age' => 31, 'gender' => 'female', 'deceased' => false])
+        ->assertJsonPath('data.family_tree.own_children.1.name', 'Aysha')
+        ->assertJsonPath('data.family_tree.own_children.1.gender', 'female');
+});
+
+it('leaves out a spouse and own children for an unmarried client', function () {
+    $psychologist = User::factory()->psychologist()->create();
+
+    $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload([
+        'marital_status' => 'unmarried',
+        'family_tree' => [
+            'mother' => ['name' => 'Sainaba'],
+            'children' => [['is_client' => true]],
+            'spouse' => ['name' => 'Left over', 'gender' => 'female'],
+            'own_children' => [['name' => 'Left over too']],
+        ],
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.family_tree.spouse', null)
+        ->assertJsonPath('data.family_tree.own_children', []);
+});
+
+it('marks a widowed client\'s spouse as having died', function () {
+    $psychologist = User::factory()->psychologist()->create();
+
+    $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload([
+        'marital_status' => 'widowed',
+        'family_tree' => [
+            'children' => [['is_client' => true]],
+            'spouse' => ['name' => 'Rasheed', 'gender' => 'male', 'deceased' => false],
+        ],
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.family_tree.spouse.deceased', true);
+});
+
+it('keeps a sibling known only by gender, like an unnamed brother', function () {
+    $psychologist = User::factory()->psychologist()->create();
+
+    $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload([
+        'family_tree' => ['children' => [['is_client' => true], ['gender' => 'male', 'is_client' => false]]],
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.family_tree.children.1', ['name' => null, 'age' => null, 'gender' => 'male', 'deceased' => false, 'is_client' => false]);
+});
+
+it('rejects a gender the tree does not draw', function () {
+    $psychologist = User::factory()->psychologist()->create();
+
+    $this->actingAs($psychologist)->postJson('/api/counseling/clients', clientPayload([
+        'marital_status' => 'married',
+        'family_tree' => ['children' => [['is_client' => true]], 'spouse' => ['name' => 'X', 'gender' => 'unknown']],
+    ]))->assertJsonValidationErrors('family_tree.spouse.gender');
+});
+
+it('answers with every part of the tree, even for a tree saved before spouses and gender', function () {
+    $admin = User::factory()->admin()->create();
+    $client = CounselingClient::factory()->create(['family_tree' => [
+        'father' => ['name' => 'Abdul Kareem', 'age' => 52],
+        'mother' => null,
+        'children' => [['name' => null, 'age' => null, 'is_client' => true]],
+        'notes' => null,
+    ]]);
+
+    $this->actingAs($admin)->getJson("/api/counseling/clients/{$client->id}")
+        ->assertJsonPath('data.family_tree.father', ['name' => 'Abdul Kareem', 'age' => 52, 'deceased' => false])
+        ->assertJsonPath('data.family_tree.children.0.gender', null)
+        ->assertJsonPath('data.family_tree.spouse', null)
+        ->assertJsonPath('data.family_tree.own_children', []);
+});

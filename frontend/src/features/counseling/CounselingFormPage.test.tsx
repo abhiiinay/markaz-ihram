@@ -43,7 +43,7 @@ async function fillRequired(user: ReturnType<typeof userEvent.setup>, { age = '2
   await user.type(screen.getByLabelText('Client\'s report'), 'Poor sleep for two months.')
   await user.selectOptions(screen.getByLabelText('Consent given by'), 'self')
   await user.type(screen.getByLabelText('Name of the person giving consent'), 'Muhammed Shafi')
-  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByLabelText(/Consent was given/))
 }
 
 const saved = { id: 12, name: 'Muhammed Shafi', file_no: 'CN-2026-0001' } as Client
@@ -124,14 +124,35 @@ test('the family tree is sent with the client, oldest sibling first', async () =
 
   expect(await screen.findByText('Client file')).toBeInTheDocument()
   expect(vi.mocked(createClient).mock.calls[0][0].family_tree).toEqual({
-    father: { name: 'Abdul Kareem', age: 52 },
+    father: { name: 'Abdul Kareem', age: 52, deceased: false },
     mother: null,
     children: [
-      { name: null, age: null, is_client: true },
-      { name: 'Hiba', age: null, is_client: false },
+      { name: null, age: null, gender: null, deceased: false, is_client: true },
+      { name: 'Hiba', age: null, gender: null, deceased: false, is_client: false },
     ],
+    spouse: null,
+    own_children: [],
     notes: null,
   })
+})
+
+test('a married client\'s spouse and children are sent, the spouse starting with the opposite gender', async () => {
+  mocks.me = { id: 7, name: 'Dr. Fathima', role: 'psychologist' }
+  vi.mocked(createClient).mockResolvedValue(saved)
+  const user = userEvent.setup()
+  renderNewClientForm()
+
+  await fillRequired(user)
+  await user.selectOptions(screen.getByLabelText('Marital status'), 'married')
+  await user.type(screen.getByLabelText('Spouse name'), 'Shahana')
+  await user.click(screen.getByRole('button', { name: 'Add a child of the client' }))
+  await user.type(screen.getByLabelText('Child 1 name'), 'Ameen')
+  await user.click(screen.getByRole('button', { name: 'Enrol client' }))
+
+  expect(await screen.findByText('Client file')).toBeInTheDocument()
+  const tree = vi.mocked(createClient).mock.calls[0][0].family_tree!
+  expect(tree.spouse).toEqual({ name: 'Shahana', age: null, gender: 'female', deceased: false })
+  expect(tree.own_children).toEqual([{ name: 'Ameen', age: null, gender: null, deceased: false }])
 })
 
 test('a client under 18 needs a guardian\'s consent, and family size adds up', async () => {

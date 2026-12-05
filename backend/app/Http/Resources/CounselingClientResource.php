@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\CounselingClient;
+use App\Support\FamilyTree;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -45,7 +46,7 @@ class CounselingClientResource extends JsonResource
             'adults' => $this->adults,
             'children' => $this->children,
 
-            'family_tree' => $this->family_tree,
+            'family_tree' => FamilyTree::forResponse($this->family_tree),
             ...$caseHistory,
             'referred_to' => $this->referred_to,
 

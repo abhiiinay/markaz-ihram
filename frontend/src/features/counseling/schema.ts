@@ -3,32 +3,45 @@ import { todayInIndia } from '@/lib/dates'
 import type { ClientInput, Client } from './api'
 import {
   caseHistorySections,
+  everMarried,
   type CaseHistoryField,
   type ConsentBy,
   type FamilyMember,
   type FamilyTree,
   type Gender,
   type MaritalStatus,
+  type TreeGender,
+  type TreePerson,
 } from './options'
 
 const caseHistoryNames = caseHistorySections.flatMap((section) => section.fields.map((field) => field.name))
 
 /** A person in the family tree, as the inputs hold them. */
-export type FamilyMemberForm = { name: string; age: string }
+export type FamilyMemberForm = { name: string; age: string; deceased: boolean }
 
-/** The family tree as the form holds it; key only tells React the boxes apart. */
+/** A sibling, spouse or child box; key only tells React the boxes apart. */
+export type TreePersonForm = FamilyMemberForm & { key: string; gender: TreeGender | '' }
+
+/** The family tree as the form holds it. */
 export type FamilyTreeForm = {
   father: FamilyMemberForm
   mother: FamilyMemberForm
-  children: (FamilyMemberForm & { key: string; is_client: boolean })[]
+  children: (TreePersonForm & { is_client: boolean })[]
+  spouse: TreePersonForm
+  own_children: TreePersonForm[]
   notes: string
 }
 
 let nextKey = 0
-/** A new box for the family tree: the client's own, or an empty sibling. */
-export function newTreeChild(isClient = false): FamilyTreeForm['children'][number] {
+/** An empty box for a sibling, spouse or child. */
+export function newTreePerson(): TreePersonForm {
   nextKey += 1
-  return { key: `child-${nextKey}`, name: '', age: '', is_client: isClient }
+  return { key: `person-${nextKey}`, name: '', age: '', gender: '', deceased: false }
+}
+
+/** A box in the brothers-and-sisters row: the client's own, or an empty sibling. */
+export function newTreeChild(isClient = false): FamilyTreeForm['children'][number] {
+  return { ...newTreePerson(), is_client: isClient }
 }
 
 /** Every field of the form, as text the inputs hold. Numbers are converted on save. */
@@ -68,14 +81,17 @@ const familyMember = z.object({
     .trim()
     .regex(/^\d{0,3}$/, 'Age in years')
     .refine((value) => value === '' || Number(value) <= 120, 'Age up to 120'),
+  deceased: z.boolean(),
 })
+
+const treePerson = familyMember.extend({ key: z.string(), gender: z.string() })
 
 const familyTree = z.object({
   father: familyMember,
   mother: familyMember,
-  children: z
-    .array(familyMember.extend({ key: z.string(), is_client: z.boolean() }))
-    .max(15, 'Up to 15 children in the tree'),
+  children: z.array(treePerson.extend({ is_client: z.boolean() })).max(15, 'Up to 15 brothers and sisters'),
+  spouse: treePerson,
+  own_children: z.array(treePerson).max(15, 'Up to 15 children'),
   notes: z.string().max(5000, 'Keep the notes under 5,000 characters'),
 })
 
@@ -134,24 +150,34 @@ export function makeClientSchema({ isAdmin, isNew }: { isAdmin: boolean; isNew: 
 
 export function emptyFamilyTree(): FamilyTreeForm {
   return {
-    father: { name: '', age: '' },
-    mother: { name: '', age: '' },
+    father: { name: '', age: '', deceased: false },
+    mother: { name: '', age: '', deceased: false },
     children: [newTreeChild(true)],
+    spouse: newTreePerson(),
+    own_children: [],
     notes: '',
   }
 }
 
 function familyTreeToForm(tree: FamilyTree | null): FamilyTreeForm {
   if (!tree) return emptyFamilyTree()
-  const member = (m: FamilyMember | null): FamilyMemberForm => ({
+  const member = (m: FamilyMember | null | undefined): FamilyMemberForm => ({
     name: m?.name ?? '',
     age: m?.age === null || m?.age === undefined ? '' : String(m.age),
+    deceased: m?.deceased ?? false,
   })
-  const children = tree.children.map((child) => ({ ...newTreeChild(child.is_client), ...member(child) }))
+  const person = (p: TreePerson | null | undefined): TreePersonForm => ({
+    ...newTreePerson(),
+    ...member(p),
+    gender: p?.gender ?? '',
+  })
+  const children = (tree.children ?? []).map((child) => ({ ...person(child), is_client: child.is_client }))
   return {
     father: member(tree.father),
     mother: member(tree.mother),
     children: children.some((child) => child.is_client) ? children : [newTreeChild(true), ...children],
+    spouse: person(tree.spouse),
+    own_children: (tree.own_children ?? []).map(person),
     notes: tree.notes ?? '',
   }
 }
@@ -214,7 +240,16 @@ export function formToInput(values: ClientFormValues, { isAdmin, isNew }: { isAd
   const text = (value: string) => (value.trim() === '' ? null : value.trim())
   const number = (value: string) => (value.trim() === '' ? null : Number(value))
   const member = (m: FamilyMemberForm): FamilyMember | null =>
-    text(m.name) === null && number(m.age) === null ? null : { name: text(m.name), age: number(m.age) }
+    text(m.name) === null && number(m.age) === null && !m.deceased
+      ? null
+      : { name: text(m.name), age: number(m.age), deceased: m.deceased }
+  const person = (p: TreePersonForm): TreePerson | null =>
+    text(p.name) === null && number(p.age) === null && !p.deceased && p.gender === ''
+      ? null
+      : { name: text(p.name), age: number(p.age), gender: p.gender || null, deceased: p.deceased }
+  const tree = values.family_tree
+  const married = everMarried.includes(values.marital_status as MaritalStatus)
+  const spouse = married ? person(tree.spouse) : null
 
   return {
     ...(isAdmin ? { psychologist_id: Number(values.psychologist_id) } : {}),
@@ -234,14 +269,17 @@ export function formToInput(values: ClientFormValues, { isAdmin, isNew }: { isAd
     adults: number(values.adults),
     children: number(values.children),
     family_tree: {
-      father: member(values.family_tree.father),
-      mother: member(values.family_tree.mother),
-      children: values.family_tree.children.map((child) =>
+      father: member(tree.father),
+      mother: member(tree.mother),
+      children: tree.children.map((child) =>
         child.is_client
-          ? { name: null, age: null, is_client: true }
-          : { name: text(child.name), age: number(child.age), is_client: false },
+          ? { name: null, age: null, gender: null, deceased: false, is_client: true }
+          : { name: text(child.name), age: number(child.age), gender: child.gender || null, deceased: child.deceased, is_client: false },
       ),
-      notes: text(values.family_tree.notes),
+      // A widowed client's spouse has died, whatever the box says.
+      spouse: spouse && values.marital_status === 'widowed' ? { ...spouse, deceased: true } : spouse,
+      own_children: married ? tree.own_children.map(person).filter((p): p is TreePerson => p !== null) : [],
+      notes: text(tree.notes),
     },
     ...(Object.fromEntries(caseHistoryNames.map((name) => [name, text(values[name])])) as Record<CaseHistoryField, string | null>),
     referred_to: text(values.referred_to),

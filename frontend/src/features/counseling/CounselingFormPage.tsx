@@ -15,6 +15,7 @@ import { createClient, getClient, listPsychologists, updateClient } from './api'
 import {
   caseHistorySections,
   consentByLabels,
+  everMarried,
   genderLabels,
   maritalStatusLabels,
   type ConsentBy,
@@ -65,10 +66,19 @@ export default function CounselingFormPage() {
   }, [client.data, form])
 
   // Family size follows adults plus children, as on the paper form.
-  const [adults, children, age, clientName] = useWatch({
+  const [adults, children, age, clientName, clientGender, maritalStatus] = useWatch({
     control: form.control,
-    name: ['adults', 'children', 'age', 'name'],
+    name: ['adults', 'children', 'age', 'name', 'gender', 'marital_status'],
   })
+
+  // When the spouse box appears, start it with the gender opposite the client's.
+  useEffect(() => {
+    if (!everMarried.includes(maritalStatus as MaritalStatus)) return
+    const tree = form.getValues('family_tree')
+    if (tree.spouse.gender === '' && tree.spouse.name === '' && (clientGender === 'male' || clientGender === 'female')) {
+      form.setValue('family_tree', { ...tree, spouse: { ...tree.spouse, gender: clientGender === 'male' ? 'female' : 'male' } })
+    }
+  }, [maritalStatus, clientGender, form])
   useEffect(() => {
     if (/^\d+$/.test(adults) && /^\d+$/.test(children)) {
       form.setValue('family_size', String(Number(adults) + Number(children)))
@@ -108,7 +118,7 @@ export default function CounselingFormPage() {
   const backTo = isNew ? '/counseling' : `/counseling/${id}`
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <Link to={backTo} className="text-sm text-muted-foreground hover:underline">
           ← {isNew ? 'Counseling clients' : client.data?.name}
@@ -236,6 +246,8 @@ export default function CounselingFormPage() {
                     value={field.value}
                     onChange={field.onChange}
                     clientName={clientName}
+                    clientGender={clientGender}
+                    maritalStatus={maritalStatus}
                     errors={errors.family_tree as unknown as FamilyTreeErrors}
                   />
                 )}

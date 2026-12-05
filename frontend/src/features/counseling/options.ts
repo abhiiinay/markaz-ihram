@@ -62,16 +62,27 @@ export const caseHistorySections = [
 
 export type CaseHistoryField = (typeof caseHistorySections)[number]['fields'][number]['name']
 
-/** One person in the family tree. */
-export type FamilyMember = { name: string | null; age: number | null }
+/** Statuses that show a spouse and the client's own children in the family tree. */
+export const everMarried: MaritalStatus[] = ['married', 'separated', 'divorced', 'widowed']
+
+export type TreeGender = 'male' | 'female'
+
+/** One person in the family tree. Father and mother have no gender field: it is fixed. */
+export type FamilyMember = { name: string | null; age: number | null; deceased: boolean }
+
+/** A sibling, spouse or child: they also record a gender (square or circle). */
+export type TreePerson = FamilyMember & { gender: TreeGender | null }
 
 /**
- * The family tree from page 2 of the paper form. children are oldest first and
- * include the client once (is_client), whose box shows the client's own name.
+ * The family tree (genogram) from page 2 of the paper form. children are the client
+ * and their brothers and sisters, oldest first, with the client once (is_client).
+ * spouse and own_children are only kept for a client who is or was married.
  */
 export type FamilyTree = {
   father: FamilyMember | null
   mother: FamilyMember | null
-  children: (FamilyMember & { is_client: boolean })[]
+  children: (TreePerson & { is_client: boolean })[]
+  spouse: TreePerson | null
+  own_children: TreePerson[]
   notes: string | null
 }

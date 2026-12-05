@@ -37,7 +37,7 @@ export default function CounselingClientPage() {
   const c = client.data
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <Link to="/counseling" className="text-sm text-muted-foreground hover:underline">
           ← Counseling clients
@@ -88,7 +88,9 @@ export default function CounselingClientPage() {
       {caseHistorySections.map((section) => (
         <section key={section.title} className="space-y-3 rounded-lg border p-4">
           <h2 className="font-semibold">{section.title}</h2>
-          {'familyTree' in section && <FamilyTreeView tree={c.family_tree} clientName={c.name} />}
+          {'familyTree' in section && (
+            <FamilyTreeView tree={c.family_tree} clientName={c.name} clientGender={c.gender} maritalStatus={c.marital_status} />
+          )}
           <dl className="space-y-3">
             {section.fields.map((field) => (
               <Detail key={field.name} label={field.label}>

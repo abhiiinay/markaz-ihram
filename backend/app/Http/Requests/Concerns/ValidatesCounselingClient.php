@@ -44,24 +44,37 @@ trait ValidatesCounselingClient
             'children' => ['nullable', 'integer', 'min:0', 'max:99'],
 
             // Page 2: the family tree (see App\Support\FamilyTree)
-            'family_tree' => ['nullable', 'array:father,mother,children,notes'],
-            'family_tree.father' => ['nullable', 'array:name,age'],
-            'family_tree.mother' => ['nullable', 'array:name,age'],
-            'family_tree.father.name' => ['nullable', 'string', 'max:150'],
-            'family_tree.mother.name' => ['nullable', 'string', 'max:150'],
-            'family_tree.father.age' => ['nullable', 'integer', 'between:0,120'],
-            'family_tree.mother.age' => ['nullable', 'integer', 'between:0,120'],
+            'family_tree' => ['nullable', 'array:father,mother,children,spouse,own_children,notes'],
+            ...$this->personRules('family_tree.father', withGender: false),
+            ...$this->personRules('family_tree.mother', withGender: false),
             'family_tree.children' => ['nullable', 'array', 'max:15'],
-            'family_tree.children.*' => ['array:name,age,is_client'],
-            'family_tree.children.*.name' => ['nullable', 'string', 'max:150'],
-            'family_tree.children.*.age' => ['nullable', 'integer', 'between:0,120'],
+            'family_tree.children.*' => ['array:name,age,gender,deceased,is_client'],
+            ...$this->personRules('family_tree.children.*', withGender: true, box: false),
             'family_tree.children.*.is_client' => ['required', 'boolean'],
+            ...$this->personRules('family_tree.spouse', withGender: true),
+            'family_tree.own_children' => ['nullable', 'array', 'max:15'],
+            'family_tree.own_children.*' => ['array:name,age,gender,deceased'],
+            ...$this->personRules('family_tree.own_children.*', withGender: true, box: false),
             'family_tree.notes' => ['nullable', 'string', 'max:5000'],
 
             // Pages 2 to 4 (the client's own report is the one required answer)
             ...array_fill_keys(CounselingClient::NARRATIVE_FIELDS, $longText),
             'client_report' => ['required', 'string', 'max:20000'],
             'referred_to' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    /** Rules for one person in the family tree. */
+    private function personRules(string $path, bool $withGender, bool $box = true): array
+    {
+        $keys = $withGender ? 'name,age,gender,deceased' : 'name,age,deceased';
+
+        return [
+            ...($box ? [$path => ['nullable', "array:$keys"]] : []),
+            "$path.name" => ['nullable', 'string', 'max:150'],
+            "$path.age" => ['nullable', 'integer', 'between:0,120'],
+            ...($withGender ? ["$path.gender" => ['nullable', Rule::in(['male', 'female'])]] : []),
+            "$path.deceased" => ['nullable', 'boolean'],
         ];
     }
 

@@ -60,7 +60,7 @@ class CounselingClientController extends Controller
         $user = $request->user();
         $data = $request->validated();
         unset($data['consent']);
-        $data['family_tree'] = FamilyTree::normalize($data['family_tree'] ?? null);
+        $data['family_tree'] = FamilyTree::normalize($data['family_tree'] ?? null, $data['marital_status'] ?? null);
 
         // A psychologist always enrols clients for themselves; the admin chooses.
         $data['psychologist_id'] = $user->role === Role::Admin ? $data['psychologist_id'] : $user->id;
@@ -95,7 +95,8 @@ class CounselingClientController extends Controller
         // psychologist_id is only in the validated data for the admin (reassigning).
         $data = $request->validated();
         if (array_key_exists('family_tree', $data)) {
-            $data['family_tree'] = FamilyTree::normalize($data['family_tree']);
+            $maritalStatus = array_key_exists('marital_status', $data) ? $data['marital_status'] : $client->marital_status?->value;
+            $data['family_tree'] = FamilyTree::normalize($data['family_tree'], $maritalStatus);
         }
         $client->fill($data);
 
