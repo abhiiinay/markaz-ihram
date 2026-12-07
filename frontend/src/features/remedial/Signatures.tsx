@@ -5,7 +5,6 @@ import { formatDateTime } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import FormField from '@/components/FormField'
-import FormSection from '@/components/FormSection'
 import { ErrorNotice } from '@/components/Notice'
 import { deleteSignature, saveSignature, type Training } from './api'
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad'
@@ -68,88 +67,92 @@ function SignPanel({ training, slot, label, onSaved, onCancel }: PanelProps) {
   )
 }
 
-type Props = { training: Training; isAdmin: boolean; onChange: (training: Training) => void }
+type LineProps = {
+  training: Training
+  slot: SignatureSlot
+  isAdmin: boolean
+  editing: boolean
+  onChange: (training: Training) => void
+}
 
 /**
- * The signature lines of the paper form, signed on screen. The therapist and the parent
+ * One signature line of the paper, signed on screen. The therapist and the parent
  * sign on the teacher's device; the three supervising authorities sign through the admin.
+ * While viewing, it only shows the signature (or that there is none yet).
  */
-export default function Signatures({ training, isAdmin, onChange }: Props) {
-  const [signing, setSigning] = useState<SignatureSlot | null>(null)
+export function SignatureLine({ training, slot, isAdmin, editing, onChange }: LineProps) {
+  const [signing, setSigning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { label, adminOnly } = signatureSlots.find((s) => s.slot === slot)!
+  const signature = training.signatures[slot]
+  const canSign = editing && (!adminOnly || isAdmin)
 
   const remove = useMutation({
-    mutationFn: (slot: SignatureSlot) => deleteSignature(training.id, slot),
+    mutationFn: () => deleteSignature(training.id, slot),
     onSuccess: onChange,
     onError: (e) => setError(getErrorMessage(e)),
   })
 
+  if (signing) {
+    return (
+      <SignPanel
+        training={training}
+        slot={slot}
+        label={label}
+        onCancel={() => setSigning(false)}
+        onSaved={(updated) => {
+          setSigning(false)
+          onChange(updated)
+        }}
+      />
+    )
+  }
+
   return (
-    <FormSection title="Signatures">
+    <div className="space-y-2">
       {error && <ErrorNotice>{error}</ErrorNotice>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {signatureSlots.map(({ slot, label, adminOnly }) => {
-          const signature = training.signatures[slot]
-          const canSign = !adminOnly || isAdmin
+      {signature ? (
+        <div className="space-y-1">
+          <img src={signature.image_url} alt={`${label} signature`} className="h-16 rounded-sm border bg-white object-contain p-1" />
+          <p className="text-xs text-muted-foreground">
+            {signature.signer_name} · {formatDateTime(signature.signed_at)}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Not signed yet</p>
+      )}
 
-          return (
-            <div key={slot} className="space-y-2 rounded-lg border p-3 sm:col-span-1">
-              <p className="text-sm font-medium">{label}</p>
-
-              {signing === slot ? (
-                <SignPanel
-                  training={training}
-                  slot={slot}
-                  label={label}
-                  onCancel={() => setSigning(null)}
-                  onSaved={(updated) => {
-                    setSigning(null)
-                    onChange(updated)
-                  }}
-                />
-              ) : signature ? (
-                <div className="space-y-1">
-                  <img src={signature.image_url} alt={`${label} signature`} className="h-20 rounded border bg-white object-contain p-1" />
-                  <p className="text-xs text-muted-foreground">
-                    {signature.signer_name} · {formatDateTime(signature.signed_at)}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Not signed yet.</p>
-              )}
-
-              {signing !== slot && (
-                <div className="flex flex-wrap gap-2">
-                  {canSign ? (
-                    <>
-                      <Button type="button" variant="outline" size="sm" aria-label={`${signature ? 'Sign again as' : 'Sign as'} ${label}`} onClick={() => setSigning(slot)}>
-                        {signature ? 'Sign again' : 'Sign'}
-                      </Button>
-                      {signature && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Remove ${label} signature`}
-                          disabled={remove.isPending}
-                          onClick={() => {
-                            setError(null)
-                            remove.mutate(slot)
-                          }}
-                        >
-                          Remove
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Signed through the admin.</p>
-                  )}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </FormSection>
+      {editing &&
+        (canSign ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`${signature ? 'Sign again as' : 'Sign as'} ${label}`}
+              onClick={() => setSigning(true)}
+            >
+              {signature ? 'Sign again' : 'Sign'}
+            </Button>
+            {signature && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Remove ${label} signature`}
+                disabled={remove.isPending}
+                onClick={() => {
+                  setError(null)
+                  remove.mutate()
+                }}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">Signed through the admin.</p>
+        ))}
+    </div>
   )
 }

@@ -80,7 +80,7 @@ export default function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex-1 py-4 text-center text-xs font-medium',
+                'flex-auto px-1 py-4 text-center text-xs font-medium whitespace-nowrap',
                 isActive ? 'text-foreground' : 'text-muted-foreground',
               )
             }
