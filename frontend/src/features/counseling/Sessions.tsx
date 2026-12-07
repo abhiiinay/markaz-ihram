@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Pencil } from 'lucide-react'
+import { CalendarClock, ClipboardList, Pencil, Plus } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
@@ -35,77 +35,88 @@ export function SessionsSection({ client }: { client: Client }) {
   const nextDay = (sessions.data?.[0]?.day_no ?? 0) + 1
 
   return (
-    <section id="sessions" aria-labelledby="sessions-title" className="scroll-mt-4 space-y-4 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="sessions-title" className="font-semibold">
-          Counseling sessions {sessions.data && sessions.data.length > 0 && <span className="text-muted-foreground">({sessions.data.length})</span>}
-        </h2>
+    <section id="sessions" aria-labelledby="sessions-title" className="scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+            <ClipboardList className="size-4" aria-hidden="true" />
+          </span>
+          <h2 id="sessions-title" className="font-semibold">
+            Counseling sessions{' '}
+            {sessions.data && sessions.data.length > 0 && <span className="text-muted-foreground">({sessions.data.length})</span>}
+          </h2>
+        </div>
         {sessions.data && (
           <Link to={`/counseling/${client.id}/sessions/new`} className={buttonVariants({ size: 'lg' })}>
+            <Plus aria-hidden="true" />
             {nextDay === 1 ? 'Write Day 1' : `Add Day ${nextDay}`}
           </Link>
         )}
       </div>
 
-      {sessions.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : sessions.isError ? (
-        <ErrorNotice>{getErrorMessage(sessions.error)}</ErrorNotice>
-      ) : sessions.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No sessions yet. Day 1 is the first counseling session after enrolment.
-        </p>
-      ) : (
-        <ol className="space-y-4">
-          {sessions.data.map((s) => (
-            <li key={s.id} className="space-y-2">
-              <div className="flex items-end justify-between gap-3 border-b-2 border-foreground/80">
-                <h3 className="bg-foreground px-3 py-0.5 font-semibold text-background">Day {s.day_no}</h3>
-                <span className="pb-0.5 text-sm font-medium">DATE: {formatDate(s.held_on)}</span>
-              </div>
-              <p dir="auto" className="rounded-sm border border-foreground/40 px-3 py-2 text-sm whitespace-pre-line">
-                {s.notes}
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="text-muted-foreground">
-                  {s.closes_case ? (
-                    <strong className="text-foreground">Case closed after this session</strong>
-                  ) : (
-                    <>
-                      Next follow-up: <strong className="text-foreground">{formatDate(s.next_followup_on)}</strong>
-                    </>
+      <div className="p-4">
+        {sessions.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : sessions.isError ? (
+          <ErrorNotice>{getErrorMessage(sessions.error)}</ErrorNotice>
+        ) : sessions.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No sessions yet. Day 1 is the first counseling session after enrolment.
+          </p>
+        ) : (
+          <ol className="space-y-4">
+            {sessions.data.map((s) => (
+              <li key={s.id} className="space-y-3 rounded-xl border bg-background/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+                  <h3 className="inline-flex items-center rounded-md bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+                    Day {s.day_no}
+                  </h3>
+                  <span className="text-xs font-medium text-muted-foreground">DATE: {formatDate(s.held_on)}</span>
+                </div>
+                <p dir="auto" className="rounded-lg border bg-card px-3.5 py-2.5 text-sm whitespace-pre-line">
+                  {s.notes}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    {s.closes_case ? (
+                      <strong className="text-foreground">Case closed after this session</strong>
+                    ) : (
+                      <>
+                        Next follow-up: <strong className="text-foreground">{formatDate(s.next_followup_on)}</strong>
+                      </>
+                    )}
+                    {s.written_by && ` · Written by ${s.written_by.name}`}
+                  </span>
+                  {s.can_edit && (
+                    <Link
+                      to={`/counseling/${client.id}/sessions/${s.id}/edit`}
+                      aria-label={`Edit Day ${s.day_no}`}
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    >
+                      <Pencil aria-hidden="true" />
+                      Edit
+                    </Link>
                   )}
-                  {s.written_by && ` · Written by ${s.written_by.name}`}
-                </span>
-                {s.can_edit && (
-                  <Link
-                    to={`/counseling/${client.id}/sessions/${s.id}/edit`}
-                    aria-label={`Edit Day ${s.day_no}`}
-                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                  >
-                    <Pencil aria-hidden="true" />
-                    Edit
-                  </Link>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </section>
   )
 }
 
 function FollowupRow({ client, isAdmin }: { client: ClientSummary; isAdmin: boolean }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-3 transition-colors hover:bg-accent/30">
       <div className="min-w-0">
-        <Link to={`/counseling/${client.id}`} className="font-medium hover:underline">
+        <Link to={`/counseling/${client.id}`} className="font-medium hover:text-primary hover:underline">
           {client.name}
         </Link>
         <span className="text-xs text-muted-foreground">
           {' '}
-          · {client.file_no}
+          · <span className="font-mono">{client.file_no}</span>
           {isAdmin && ` · ${client.psychologist.name}`}
         </span>
       </div>
@@ -135,18 +146,22 @@ export function FollowupsPanel() {
   const due = upcoming.data.filter((c) => !overdue.includes(c))
 
   return (
-    <section aria-labelledby="followups-title" className="space-y-2 rounded-lg border p-3 sm:p-4">
-      <h2 id="followups-title" className="flex items-center gap-2 font-semibold">
-        <CalendarClock className="size-4" aria-hidden="true" />
-        Follow-ups due
-        {overdue.length > 0 && (
-          <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">{overdue.length} overdue</span>
-        )}
-      </h2>
+    <section aria-labelledby="followups-title" className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-3">
+        <h2 id="followups-title" className="flex items-center gap-2.5 font-semibold">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+            <CalendarClock className="size-4" aria-hidden="true" />
+          </span>
+          Follow-ups due
+          {overdue.length > 0 && (
+            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">{overdue.length} overdue</span>
+          )}
+        </h2>
+      </div>
       {upcoming.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No follow-ups are due in the next 7 days.</p>
+        <p className="px-4 py-3 text-sm text-muted-foreground">No follow-ups are due in the next 7 days.</p>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y">
           {[...overdue, ...due].map((c) => (
             <FollowupRow key={c.id} client={c} isAdmin={isAdmin} />
           ))}

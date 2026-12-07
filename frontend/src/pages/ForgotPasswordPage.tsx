@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { getErrorMessage, getFieldErrors, requestPasswordReset } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import AuthLayout from '@/components/AuthLayout'
 import FormField from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
 
@@ -25,8 +26,7 @@ export default function ForgotPasswordPage() {
   })
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Reset your password</h1>
+    <AuthLayout title="Reset your password">
       {mutation.isSuccess ? (
         <SuccessNotice>{mutation.data}</SuccessNotice>
       ) : (
@@ -50,9 +50,9 @@ export default function ForgotPasswordPage() {
           </form>
         </>
       )}
-      <Link to="/login" className="text-sm text-muted-foreground hover:underline">
+      <Link to="/login" className="text-center text-sm font-medium text-primary hover:underline">
         Back to sign in
       </Link>
-    </main>
+    </AuthLayout>
   )
 }

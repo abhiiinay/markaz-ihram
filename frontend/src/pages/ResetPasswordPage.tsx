@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { getErrorMessage, getFieldErrors, resetPassword } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import AuthLayout from '@/components/AuthLayout'
 import FormField from '@/components/FormField'
 import { ErrorNotice } from '@/components/Notice'
 
@@ -44,8 +45,7 @@ export default function ResetPasswordPage() {
   })
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Choose your password</h1>
+    <AuthLayout title="Choose your password">
       {!token || !email ? (
         <ErrorNotice>This link is incomplete. Ask the admin to send you a new one.</ErrorNotice>
       ) : (
@@ -77,9 +77,9 @@ export default function ResetPasswordPage() {
           </form>
         </>
       )}
-      <Link to="/forgot-password" className="text-sm text-muted-foreground hover:underline">
+      <Link to="/forgot-password" className="text-center text-sm font-medium text-primary hover:underline">
         Link expired? Get a new one
       </Link>
-    </main>
+    </AuthLayout>
   )
 }

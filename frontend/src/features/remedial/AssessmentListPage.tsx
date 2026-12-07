@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { ClipboardCheck, Download, Plus, Search } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -53,13 +53,18 @@ export default function AssessmentListPage() {
   const teachers = useQuery({ queryKey: ['remedial', 'teachers'], queryFn: listTeachers, enabled: isAdmin })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Assessments</h1>
-          <p className="text-sm text-muted-foreground">
-            The first step: find out which subjects a student needs remedial in.
-          </p>
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <ClipboardCheck className="size-[22px]" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Assessments</h1>
+            <p className="text-sm text-muted-foreground">
+              The first step: find out which subjects a student needs remedial in.
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="lg" disabled={exporting} onClick={handleExport}>
@@ -67,6 +72,7 @@ export default function AssessmentListPage() {
             {exporting ? 'Preparing…' : 'Export to Excel'}
           </Button>
           <Link to="/assessments/new" className={buttonVariants({ size: 'lg' })}>
+            <Plus aria-hidden="true" />
             New assessment
           </Link>
         </div>
@@ -75,39 +81,48 @@ export default function AssessmentListPage() {
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {exportError && <ErrorNotice>{exportError}</ErrorNotice>}
 
-      <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto]' : undefined}>
-        <Input
-          type="search"
-          placeholder="Search name, phone or Reg. No"
-          aria-label="Search assessments"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {isAdmin && (
-          <select
-            aria-label="Teacher"
-            className={selectClass}
-            value={filters.teacher_id}
-            onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
-          >
-            <option value="">All teachers</option>
-            {teachers.data?.map((t) => (
-              <option key={t.id} value={String(t.id)}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        )}
+      <div className="rounded-xl border bg-card p-3 shadow-xs">
+        <div className={isAdmin ? 'grid gap-2.5 sm:grid-cols-[1fr_auto]' : undefined}>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              placeholder="Search name, phone or Reg. No"
+              aria-label="Search assessments"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          {isAdmin && (
+            <select
+              aria-label="Teacher"
+              className={selectClass}
+              value={filters.teacher_id}
+              onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
+            >
+              <option value="">All teachers</option>
+              {teachers.data?.map((t) => (
+                <option key={t.id} value={String(t.id)}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {assessments.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground shadow-xs">Loading…</div>
       ) : assessments.isError ? (
         <ErrorNotice>{getErrorMessage(assessments.error)}</ErrorNotice>
       ) : (
         <>
           {assessments.data.data.length === 0 ? (
-            <p className="rounded-lg border p-6 text-center text-muted-foreground">
+            <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-xs">
               {filters.q || filters.teacher_id
                 ? 'No assessments match these filters.'
                 : 'No assessments yet. Use New assessment to record the first one.'}
@@ -118,12 +133,12 @@ export default function AssessmentListPage() {
                 <li key={a.id}>
                   <Link
                     to={`/assessments/${a.id}`}
-                    className="flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary hover:bg-accent/30 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     <div>
                       <p className="font-semibold">{a.student.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {a.student.reg_no} · {genderLabels[a.student.gender]}, {a.student.age}
+                        <span className="font-mono text-xs">{a.student.reg_no}</span> · {genderLabels[a.student.gender]}, {a.student.age}
                       </p>
                     </div>
                     <p className="text-sm">

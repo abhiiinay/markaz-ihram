@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { BookOpen, Download, Search } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -74,12 +74,17 @@ export default function TrainingListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Training</h1>
-          <p className="text-sm text-muted-foreground">
-            Students an assessment marked as needing remedial wait here until their training is started.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <BookOpen className="size-[22px]" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Training</h1>
+            <p className="text-sm text-muted-foreground">
+              Students an assessment marked as needing remedial wait here until their training is started.
+            </p>
+          </div>
         </div>
         <Button type="button" variant="outline" size="lg" disabled={exporting} onClick={handleExport}>
           <Download aria-hidden="true" />
@@ -94,27 +99,27 @@ export default function TrainingListPage() {
         <h2 className="flex items-center gap-2 font-semibold">
           Waiting to start
           {queue.data && queue.data.length > 0 && (
-            <span className="rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{queue.data.length}</span>
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">{queue.data.length}</span>
           )}
         </h2>
         {queue.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-xs">Loading…</div>
         ) : queue.isError ? (
           <ErrorNotice>{getErrorMessage(queue.error)}</ErrorNotice>
         ) : queue.data.length === 0 ? (
-          <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-xs">
             Nobody is waiting. Students appear here when an assessment ticks "Needs remedial" for a subject.
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {queue.data.map((item) => (
-              <li key={`${item.assessment_id}-${item.subject}`} className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
+              <li key={`${item.assessment_id}-${item.subject}`} className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
                 <div>
-                  <Link to={`/assessments/${item.assessment_id}`} className="font-semibold hover:underline">
+                  <Link to={`/assessments/${item.assessment_id}`} className="font-semibold hover:text-primary hover:underline">
                     {item.student.name}
                   </Link>
                   <p className="text-sm text-muted-foreground">
-                    {item.student.reg_no} · {genderLabels[item.student.gender]}, {item.student.age}
+                    <span className="font-mono text-xs">{item.student.reg_no}</span> · {genderLabels[item.student.gender]}, {item.student.age}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Assessed {formatDate(item.assessed_on)}
@@ -144,81 +149,92 @@ export default function TrainingListPage() {
       <section className="space-y-3" aria-label="Training records">
         <h2 className="font-semibold">Training records</h2>
 
-        <div className="flex flex-wrap gap-2">
-          {statuses.map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={filters.status === status}
-              onClick={() => setFilters((f) => ({ ...f, status, page: 1 }))}
-              className={cn(
-                'min-h-9 rounded-full border px-3 text-sm font-medium',
-                filters.status === status ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted',
-              )}
-            >
-              {status === 'all' ? 'All' : trainingStatusLabels[status]}
-            </button>
-          ))}
-        </div>
-
-        <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2 sm:grid-cols-[1fr_auto]'}>
-          <Input
-            type="search"
-            placeholder="Search name or Reg. No"
-            aria-label="Search training"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            aria-label="Subject"
-            className={selectClass}
-            value={filters.subject}
-            onChange={(e) => setFilters((f) => ({ ...f, subject: e.target.value as TrainingFilters['subject'], page: 1 }))}
-          >
-            <option value="">All subjects</option>
-            {subjects.map((subject) => (
-              <option key={subject} value={subject}>
-                {subjectLabels[subject]}
-              </option>
+        <div className="space-y-3 rounded-xl border bg-card p-3 shadow-xs">
+          <div className="flex flex-wrap gap-2">
+            {statuses.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filters.status === status}
+                onClick={() => setFilters((f) => ({ ...f, status, page: 1 }))}
+                className={cn(
+                  'min-h-9 rounded-full border px-3 text-sm font-medium transition-colors',
+                  filters.status === status ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted',
+                )}
+              >
+                {status === 'all' ? 'All' : trainingStatusLabels[status]}
+              </button>
             ))}
-          </select>
-          {isAdmin && (
+          </div>
+
+          <div className={isAdmin ? 'grid gap-2.5 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2.5 sm:grid-cols-[1fr_auto]'}>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                placeholder="Search name or Reg. No"
+                aria-label="Search training"
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
             <select
-              aria-label="Teacher"
+              aria-label="Subject"
               className={selectClass}
-              value={filters.teacher_id}
-              onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
+              value={filters.subject}
+              onChange={(e) => setFilters((f) => ({ ...f, subject: e.target.value as TrainingFilters['subject'], page: 1 }))}
             >
-              <option value="">All teachers</option>
-              {teachers.data?.map((t) => (
-                <option key={t.id} value={String(t.id)}>
-                  {t.name}
+              <option value="">All subjects</option>
+              {subjects.map((subject) => (
+                <option key={subject} value={subject}>
+                  {subjectLabels[subject]}
                 </option>
               ))}
             </select>
-          )}
+            {isAdmin && (
+              <select
+                aria-label="Teacher"
+                className={selectClass}
+                value={filters.teacher_id}
+                onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
+              >
+                <option value="">All teachers</option>
+                {teachers.data?.map((t) => (
+                  <option key={t.id} value={String(t.id)}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
 
         {records.isPending ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground shadow-xs">Loading…</div>
         ) : records.isError ? (
           <ErrorNotice>{getErrorMessage(records.error)}</ErrorNotice>
         ) : (
           <>
             {records.data.data.length === 0 ? (
-              <p className="rounded-lg border p-6 text-center text-muted-foreground">No training records here yet.</p>
+              <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-xs">
+                No training records here yet.
+              </p>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {records.data.data.map((t) => (
                   <li key={t.id}>
                     <Link
                       to={`/training/${t.id}`}
-                      className="flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                      className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary hover:bg-accent/30 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{t.student.name}</p>
-                          <p className="text-sm text-muted-foreground">{t.student.reg_no}</p>
+                          <p className="font-mono text-xs text-muted-foreground">{t.student.reg_no}</p>
                         </div>
                         <TrainingStatusPill status={t.status} />
                       </div>

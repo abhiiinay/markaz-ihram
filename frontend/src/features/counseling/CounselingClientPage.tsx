@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
-import { Download, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CheckCircle2, Download, Eye, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
@@ -202,20 +202,39 @@ export default function CounselingClientPage() {
   const c = client.data
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div>
-        <Link to="/counseling" className="text-sm text-muted-foreground hover:underline">
-          ← Counseling clients
+        <Link to="/counseling" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Counseling clients
         </Link>
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">{c.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {c.file_no} · {caseStatusLabels[c.status]} · Psychologist: {c.psychologist.name}
-            </p>
+
+        <div className="mt-2.5 flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="flex items-start gap-3.5">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-lg font-semibold text-primary">
+              {c.name.trim().charAt(0).toUpperCase() || 'C'}
+            </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
+                <span
+                  className={
+                    c.status === 'active'
+                      ? 'rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
+                      : 'rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
+                  }
+                >
+                  {caseStatusLabels[c.status]}
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                <span className="font-mono text-xs">{c.file_no}</span> · Psychologist: {c.psychologist.name}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="lg" onClick={() => setDetailsOpen(true)}>
+              <Eye aria-hidden="true" />
               View details
             </Button>
             <Link to={`/counseling/${c.id}/print`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
@@ -223,6 +242,7 @@ export default function CounselingClientPage() {
               Save as PDF
             </Link>
             <Link to={`/counseling/${c.id}/edit`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              <Pencil aria-hidden="true" />
               Edit
             </Link>
             {c.status === 'active' ? (
@@ -233,6 +253,7 @@ export default function CounselingClientPage() {
                 disabled={statusMutation.isPending}
                 onClick={() => setClosingCase(true)}
               >
+                <CheckCircle2 aria-hidden="true" />
                 Close case
               </Button>
             ) : (
@@ -243,11 +264,13 @@ export default function CounselingClientPage() {
                 disabled={statusMutation.isPending}
                 onClick={() => statusMutation.mutate('active')}
               >
+                <RotateCcw aria-hidden="true" />
                 Reopen case
               </Button>
             )}
             {isAdmin && (
               <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
+                <Trash2 aria-hidden="true" />
                 Delete
               </Button>
             )}
@@ -258,10 +281,15 @@ export default function CounselingClientPage() {
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span>
-            <strong>{c.sessions_count}</strong> {c.sessions_count === 1 ? 'session' : 'sessions'}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="inline-flex items-center gap-2">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
+              <CalendarClock className="size-4" aria-hidden="true" />
+            </span>
+            <span>
+              <strong>{c.sessions_count}</strong> {c.sessions_count === 1 ? 'session' : 'sessions'}
+            </span>
           </span>
           {c.status === 'active' && c.next_followup_on ? (
             <span className="flex flex-wrap items-center gap-2">

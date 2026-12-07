@@ -8,6 +8,7 @@ import { getErrorMessage, getFieldErrors, login } from '@/lib/api'
 import { homeFor } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import AuthLayout from '@/components/AuthLayout'
 import FormField from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
 
@@ -36,8 +37,7 @@ export default function LoginPage() {
   })
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Markaz IHRAM Portal</h1>
+    <AuthLayout title="Sign in" subtitle="Welcome back. Enter your details to continue.">
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <form
@@ -58,9 +58,9 @@ export default function LoginPage() {
           {mutation.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <Link to="/forgot-password" className="text-sm text-muted-foreground hover:underline">
+      <Link to="/forgot-password" className="text-center text-sm font-medium text-primary hover:underline">
         Forgot your password?
       </Link>
-    </main>
+    </AuthLayout>
   )
 }

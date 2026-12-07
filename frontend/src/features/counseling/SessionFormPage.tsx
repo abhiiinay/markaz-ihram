@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
+import { ArrowLeft } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -178,15 +179,16 @@ function SessionForm(props: FormProps) {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
-        <Link to={`/counseling/${clientId}`} className="text-sm text-muted-foreground hover:underline">
-          ← {props.clientName}
+        <Link to={`/counseling/${clientId}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {props.clientName}
         </Link>
         <div className="mt-2 flex items-center gap-3">
-          <span className="bg-foreground px-3 py-1 text-lg font-semibold text-background">Day {dayNo}</span>
-          <h1 className="text-2xl font-semibold">{editing ? 'Edit counseling session' : 'Counseling session'}</h1>
+          <span className="rounded-lg bg-primary px-3 py-1 text-base font-semibold text-primary-foreground">Day {dayNo}</span>
+          <h1 className="text-2xl font-semibold tracking-tight">{editing ? 'Edit counseling session' : 'Counseling session'}</h1>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {props.clientName} · {props.fileNo} · Psychologist: {props.psychologist}
+          <span className="font-mono text-xs">{props.fileNo}</span> · {props.clientName} · Psychologist: {props.psychologist}
         </p>
       </div>
 

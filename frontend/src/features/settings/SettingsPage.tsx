@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Settings } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -99,9 +100,14 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">Portal defaults and clinic holidays.</p>
+      <div className="flex items-center gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+          <Settings className="size-[22px]" aria-hidden="true" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+          <p className="text-sm text-muted-foreground">Portal defaults and clinic holidays.</p>
+        </div>
       </div>
 
       {/* General settings */}

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ArrowLeft } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
@@ -27,8 +28,8 @@ import { FamilyTreeEditor, type FamilyTreeErrors } from './FamilyTree'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-lg border p-4">
-      <h2 className="font-semibold">{title}</h2>
+    <section className="space-y-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
+      <h2 className="border-b pb-2 font-semibold">{title}</h2>
       {children}
     </section>
   )
@@ -126,10 +127,11 @@ export default function CounselingFormPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link to={backTo} className="text-sm text-muted-foreground hover:underline">
-          ← {isNew ? 'Counseling clients' : client.data?.name}
+        <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {isNew ? 'Counseling clients' : client.data?.name}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">{isNew ? 'New counseling client' : `Edit ${client.data?.file_no}`}</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{isNew ? 'New counseling client' : `Edit ${client.data?.file_no}`}</h1>
       </div>
 
       {error && <ErrorNotice>{error}</ErrorNotice>}

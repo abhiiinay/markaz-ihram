@@ -25,6 +25,8 @@ test('a guest cannot open the dashboard', function () {
 
 test('admin sees clinic-wide counts, ordered follow-ups, training and recent activity', function () {
     $this->travelTo('2026-12-07 10:30:00'); // Monday
+    Settings::clearCache();
+    WorkingDays::clearCache();
 
     $admin = User::factory()->create(['role' => Role::Admin]);
     $psych1 = User::factory()->create(['role' => Role::Psychologist, 'name' => 'Dr. Amina']);
@@ -170,6 +172,54 @@ test('admin sees clinic-wide counts, ordered follow-ups, training and recent act
     expect($data['recent_activity'])->toHaveCount(10);
     $activityIds = array_column($data['recent_activity'], 'id');
     expect($activityIds[0])->toBeGreaterThan($activityIds[9]);
+
+    expect($data)->toHaveKeys(['staff_workload', 'month_comparison', 'trend_6_months', 'lost_to_followup', 'waiting_for_training', 'system']);
+    expect($data['staff_workload']['psychologists'])->toHaveCount(2);
+    expect($data['staff_workload']['teachers'])->toHaveCount(1);
+    expect($data['trend_6_months'])->toHaveCount(6);
+    expect($data['waiting_for_training'][0]['days_waiting'])->toBe(6);
+});
+
+test('admin lost_to_followup threshold is 14 days, month comparison crosses month boundary and trend_6_months counts correctly', function () {
+    $this->travelTo('2026-12-07 10:00:00');
+    Settings::clearCache();
+
+    $admin = User::factory()->create(['role' => Role::Admin]);
+    $psych = User::factory()->create(['role' => Role::Psychologist]);
+
+    // 13 days overdue (2026-11-24) -> stays in normal followups, NOT lost_to_followup
+    $overdue13 = CounselingClient::factory()->create([
+        'psychologist_id' => $psych->id,
+        'enrolled_on' => '2026-11-15',
+        'status' => CaseStatus::Active,
+        'sessions_count' => 1,
+        'next_followup_on' => '2026-11-24',
+    ]);
+
+    // 14 days overdue (2026-11-23) -> in lost_to_followup, excluded from normal followups
+    $overdue14 = CounselingClient::factory()->create([
+        'psychologist_id' => $psych->id,
+        'enrolled_on' => '2026-12-02',
+        'status' => CaseStatus::Active,
+        'sessions_count' => 1,
+        'next_followup_on' => '2026-11-23',
+    ]);
+
+    $data = $this->actingAs($admin)->getJson('/api/dashboard')->assertOk()->json('data');
+
+    expect($data['lost_to_followup']['count'])->toBe(1);
+    expect($data['lost_to_followup']['items'][0]['client_id'])->toBe($overdue14->id);
+    expect($data['lost_to_followup']['items'][0]['days_overdue'])->toBe(14);
+    expect(array_column($data['followups']['items'], 'client_id'))->toBe([$overdue13->id]);
+
+    expect($data['month_comparison']['new_clients'])->toBe([
+        'this_month' => 1,
+        'last_month' => 1,
+        'diff' => 0,
+    ]);
+    expect(array_column($data['trend_6_months'], 'month'))->toBe([
+        '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12',
+    ]);
 });
 
 test('psychologist sees only their own clients, follow-up buckets, sessions this week and no admin or remedial data', function () {
@@ -230,12 +280,17 @@ test('psychologist sees only their own clients, follow-up buckets, sessions this
     $data = $this->actingAs($psych)->getJson('/api/dashboard')->assertOk()->json('data');
 
     expect($data['role'])->toBe('psychologist');
-    expect($data)->not->toHaveKeys(['training', 'staff', 'recent_activity']);
+    expect($data)->not->toHaveKeys(['training', 'staff', 'recent_activity', 'staff_workload', 'month_comparison', 'trend_6_months', 'lost_to_followup', 'system']);
     expect($data['counts'])->toBe([
         'active_clients' => 4,
         'sessions_this_week' => 1,
         'no_day_1' => 1,
     ]);
+    expect($data['week'])->toHaveCount(7);
+    expect($data['week'][0]['date'])->toBe('2026-12-07');
+    expect($data['week'][2]['date'])->toBe('2026-12-09');
+    expect($data['week'][2]['followups_count'])->toBe(1);
+    expect($data['not_seen_30_days'])->toBe([]);
     expect(array_column($data['followups']['overdue'], 'client_id'))->toBe([$ownOverdue->id]);
     expect(array_column($data['followups']['today'], 'client_id'))->toBe([$ownToday->id]);
     expect(array_column($data['followups']['next_7_days'], 'client_id'))->toBe([$ownWeek->id]);
@@ -345,7 +400,7 @@ test('teacher sees only their own training, respects the working-day diary gap b
     $data = $this->actingAs($teacher)->getJson('/api/dashboard')->assertOk()->json('data');
 
     expect($data['role'])->toBe('teacher');
-    expect($data)->not->toHaveKeys(['followups', 'no_day_1', 'staff', 'recent_activity']);
+    expect($data)->not->toHaveKeys(['followups', 'no_day_1', 'staff', 'recent_activity', 'staff_workload', 'month_comparison', 'trend_6_months', 'lost_to_followup', 'system', 'week']);
     expect($data['counts'])->toBe([
         'students' => 1,
         'training_in_progress' => 3,
@@ -353,6 +408,9 @@ test('teacher sees only their own training, respects the working-day diary gap b
         'completed_this_month' => 1,
         'waiting_for_training' => 1,
     ]);
+    expect($data['today_checklist'])->toBe(['written' => 0, 'total' => 3]);
+    expect($data['completed_this_month'])->toHaveCount(1);
+    expect($data['waiting_for_training'][0]['days_waiting'])->toBe(1);
 
     expect(array_column($data['needs_attention'], 'id'))->toBe([$noEntries->id, $threeDaysAgo->id]);
     expect($data['needs_attention'][0])->not->toHaveKey('teacher');

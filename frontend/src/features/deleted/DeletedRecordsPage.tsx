@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { RotateCcw, Trash2 } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -38,15 +39,20 @@ export default function DeletedRecordsPage() {
   })
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Deleted records</h1>
-        <p className="text-sm text-muted-foreground">
-          Soft-deleted records stay here until restored. Nothing is permanently deleted.
-        </p>
+    <div className="space-y-5">
+      <div className="flex items-center gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+          <Trash2 className="size-[22px]" aria-hidden="true" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Deleted records</h1>
+          <p className="text-sm text-muted-foreground">
+            Soft-deleted records stay here until restored. Nothing is permanently deleted.
+          </p>
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b pb-2" role="tablist" aria-label="Deleted record types">
+      <div className="flex flex-wrap gap-2 border-b pb-3" role="tablist" aria-label="Deleted record types">
         {tabs.map((tab) => (
           <button
             key={tab.type}
@@ -59,8 +65,10 @@ export default function DeletedRecordsPage() {
               setError(null)
             }}
             className={cn(
-              'min-h-11 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              type === tab.type ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground',
+              'min-h-10 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors',
+              type === tab.type
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'bg-card text-muted-foreground hover:bg-accent/50 hover:text-foreground',
             )}
           >
             {tab.label}
@@ -72,18 +80,18 @@ export default function DeletedRecordsPage() {
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
       {query.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground shadow-xs">Loading…</div>
       ) : query.isError ? (
         <ErrorNotice>{getErrorMessage(query.error)}</ErrorNotice>
       ) : query.data.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-muted-foreground">No deleted records here.</p>
+        <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-xs">No deleted records here.</p>
       ) : (
-        <div className="divide-y rounded-xl border bg-card">
+        <div className="divide-y rounded-xl border bg-card shadow-xs">
           {query.data.map((item) => (
-            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-accent/25">
               <div className="min-w-0 space-y-1">
                 <p className="font-medium">
-                  {item.name} <span className="text-xs text-muted-foreground">· {item.number}</span>
+                  {item.name} <span className="font-mono text-xs text-muted-foreground">· {item.number}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Deleted {formatDateTime(item.deleted_at) ?? '—'}
@@ -98,6 +106,7 @@ export default function DeletedRecordsPage() {
                 disabled={restore.isPending}
                 onClick={() => restore.mutate({ id: item.id, name: item.name })}
               >
+                <RotateCcw aria-hidden="true" />
                 Restore
               </Button>
             </div>

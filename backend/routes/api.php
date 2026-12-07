@@ -10,6 +10,7 @@ use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PrintLogController;
 use App\Http\Controllers\RemedialAssessmentController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TrainingDayController;
 use App\Http\Controllers\TrainingRecordController;
@@ -35,6 +36,7 @@ Route::middleware('throttle:login')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'show']);
+    Route::get('/search', [SearchController::class, 'index']);
     Route::get('/exports/{type}', [ExportController::class, 'show'])
         ->whereIn('type', ['counseling-clients', 'remedial-students', 'training-records']);
     Route::post('/logout', [AuthController::class, 'logout']);

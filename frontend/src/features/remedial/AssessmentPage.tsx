@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
+import { ArrowLeft, Pencil, RotateCcw, Trash2, UserCog } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -81,28 +82,36 @@ export default function AssessmentPage() {
   const s = a.student
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/assessments" className="text-sm text-muted-foreground hover:underline">
-        ← Assessments
+    <div className="mx-auto max-w-3xl space-y-5">
+      <Link to="/assessments" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Assessments
       </Link>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <section className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
-        <div>
-          <h1 className="text-2xl font-semibold">{s.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {s.reg_no} · {genderLabels[s.gender]}, {s.age}
-            {s.teacher && ` · Teacher: ${s.teacher.name}`}
-          </p>
-          <p className="text-sm text-muted-foreground">Interview on {formatDate(a.assessed_on)}</p>
+      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3.5">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-lg font-semibold text-primary">
+            {s.name.trim().charAt(0).toUpperCase() || 'S'}
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{s.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-mono text-xs">{s.reg_no}</span> · {genderLabels[s.gender]}, {s.age}
+              {s.teacher && ` · Teacher: ${s.teacher.name}`}
+            </p>
+            <p className="text-sm text-muted-foreground">Interview on {formatDate(a.assessed_on)}</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={`/assessments/${a.id}/edit`} className={buttonVariants({ size: 'lg' })}>
+            <Pencil aria-hidden="true" />
             Edit
           </Link>
           <Link to={`/assessments/new?student=${s.id}`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+            <RotateCcw aria-hidden="true" />
             Assess again
           </Link>
           {isAdmin && (
@@ -116,9 +125,11 @@ export default function AssessmentPage() {
                   setReassignOpen(true)
                 }}
               >
+                <UserCog aria-hidden="true" />
                 Reassign
               </Button>
               <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
+                <Trash2 aria-hidden="true" />
                 Delete
               </Button>
             </>

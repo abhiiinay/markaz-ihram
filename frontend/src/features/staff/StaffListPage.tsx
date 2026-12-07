@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, Mail, Pencil, Phone } from 'lucide-react'
+import { Clock, Mail, Pencil, Phone, Plus, Search, Users } from 'lucide-react'
 import { getErrorMessage, type Role, type User } from '@/lib/api'
 import { roleLabels, staffGenderLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
@@ -113,8 +113,17 @@ export default function StaffListPage() {
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Staff</h1>
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <Users className="size-[22px]" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
+            <p className="text-sm text-muted-foreground">Psychologists, teachers, and portal accounts</p>
+          </div>
+        </div>
         <Link to="/staff/new" className={buttonVariants({ size: 'lg' })}>
+          <Plus aria-hidden="true" />
           Add staff
         </Link>
       </div>
@@ -122,47 +131,56 @@ export default function StaffListPage() {
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <div className="space-y-2" aria-label="Staff counts" role="group">
-        <div className="flex flex-wrap gap-2">
-          <CountPill
-            label="All staff"
-            count={counts.data?.total}
-            selected={filters.status === '' && filters.role === ''}
-            onClick={() => setFilters((f) => ({ ...f, status: '', role: '', page: 1 }))}
-          />
-          <CountPill
-            label="Active"
-            count={counts.data?.active}
-            selected={filters.status === 'active'}
-            onClick={() => setStatus('active')}
-          />
-          <CountPill
-            label="Inactive"
-            count={counts.data?.inactive}
-            selected={filters.status === 'inactive'}
-            onClick={() => setStatus('inactive')}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {roles.map((role) => (
+      <div className="space-y-3 rounded-xl border bg-card p-3.5 shadow-xs">
+        <div className="space-y-2" aria-label="Staff counts" role="group">
+          <div className="flex flex-wrap gap-2">
             <CountPill
-              key={role}
-              label={roleLabels[role]}
-              count={counts.data?.roles[role]}
-              selected={filters.role === role}
-              onClick={() => setRole(role)}
+              label="All staff"
+              count={counts.data?.total}
+              selected={filters.status === '' && filters.role === ''}
+              onClick={() => setFilters((f) => ({ ...f, status: '', role: '', page: 1 }))}
             />
-          ))}
+            <CountPill
+              label="Active"
+              count={counts.data?.active}
+              selected={filters.status === 'active'}
+              onClick={() => setStatus('active')}
+            />
+            <CountPill
+              label="Inactive"
+              count={counts.data?.inactive}
+              selected={filters.status === 'inactive'}
+              onClick={() => setStatus('inactive')}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {roles.map((role) => (
+              <CountPill
+                key={role}
+                label={roleLabels[role]}
+                count={counts.data?.roles[role]}
+                selected={filters.role === role}
+                onClick={() => setRole(role)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            placeholder="Search name, email or phone"
+            aria-label="Search staff"
+            className="pl-9"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
       </div>
-
-      <Input
-        type="search"
-        placeholder="Search name, email or phone"
-        aria-label="Search staff"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
 
       {staff.isPending ? (
         <p className="text-muted-foreground">Loading…</p>

@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
@@ -11,6 +13,7 @@ import { SubjectPill } from '@/features/remedial/components'
 import {
   getDashboard,
   type AdminDashboardData,
+  type MonthDelta,
   type PsychologistDashboardData,
   type TeacherDashboardData,
 } from './api'
@@ -36,6 +39,20 @@ function formatFullDate(ymd: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d)))
 }
 
+function shortMonthLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)))
+}
+
+function shortWeekdayLabel(ymd: string): { day: string; num: string } {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return {
+    day: new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' }).format(dt),
+    num: String(d),
+  }
+}
+
 function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-label="Loading dashboard">
@@ -43,14 +60,86 @@ function DashboardSkeleton() {
         <div className="h-7 w-56 animate-pulse rounded bg-muted" />
         <div className="h-4 w-40 animate-pulse rounded bg-muted" />
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
         ))}
       </div>
       <div className="h-48 animate-pulse rounded-xl bg-muted" />
-      <div className="h-48 animate-pulse rounded-xl bg-muted" />
     </div>
+  )
+}
+
+function DeltaCard({ label, data }: { label: string; data: MonthDelta }) {
+  const arrow = data.diff > 0 ? '↑' : data.diff < 0 ? '↓' : '·'
+  const diffColor =
+    data.diff > 0 ? 'text-green-700' : data.diff < 0 ? 'text-red-700' : 'text-muted-foreground'
+
+  return (
+    <div className="rounded-xl border bg-card p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <div className="mt-1 flex items-baseline justify-between gap-2">
+        <span className="text-xl font-bold tabular-nums">{data.this_month}</span>
+        <span className={cn('text-xs font-medium tabular-nums', diffColor)}>
+          {arrow} {data.diff > 0 ? `+${data.diff}` : data.diff} vs {data.last_month}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function TrendChart({ items }: { items: AdminDashboardData['trend_6_months'] }) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const max = Math.max(1, ...items.flatMap((i) => [i.new_clients, i.new_students]))
+  const activeItem = items.find((i) => i.month === selected)
+
+  return (
+    <DashboardSection title="6-month trend">
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-xs bg-foreground" /> New clients
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-xs bg-blue-500" /> New students
+            </span>
+          </div>
+          {activeItem && (
+            <span className="font-medium text-foreground">
+              {shortMonthLabel(activeItem.month)}: {activeItem.new_clients} clients, {activeItem.new_students} students
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-6 items-end gap-2 pt-2">
+          {items.map((item) => {
+            const clientH = Math.round((item.new_clients / max) * 80)
+            const studentH = Math.round((item.new_students / max) * 80)
+            return (
+              <button
+                key={item.month}
+                type="button"
+                title={`${shortMonthLabel(item.month)}: ${item.new_clients} clients, ${item.new_students} students`}
+                onClick={() => setSelected((cur) => (cur === item.month ? null : item.month))}
+                className="flex flex-col items-center gap-1.5 rounded-lg p-1 hover:bg-muted/40"
+              >
+                <div className="flex h-20 items-end gap-1">
+                  <div
+                    className="w-3 rounded-t bg-foreground transition-all"
+                    style={{ height: `${Math.max(clientH, item.new_clients > 0 ? 4 : 1)}px` }}
+                  />
+                  <div
+                    className="w-3 rounded-t bg-blue-500 transition-all"
+                    style={{ height: `${Math.max(studentH, item.new_students > 0 ? 4 : 1)}px` }}
+                  />
+                </div>
+                <span className="text-[11px] text-muted-foreground">{shortMonthLabel(item.month)}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </DashboardSection>
   )
 }
 
@@ -67,6 +156,18 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        <Link to="/counseling/new" className={buttonVariants({ size: 'sm' })}>
+          <Plus aria-hidden="true" /> New client
+        </Link>
+        <Link to="/assessments/new" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Plus aria-hidden="true" /> New assessment
+        </Link>
+        <Link to="/staff/new" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          <Plus aria-hidden="true" /> Add staff
+        </Link>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard label="Active clients" value={data.counts.counseling.active} to="/counseling" />
         <StatCard label="Day 1 not written" value={data.counts.counseling.no_day_1} to="/counseling" />
@@ -75,6 +176,44 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
         <StatCard label="Waiting for training" value={data.counts.remedial.waiting_for_training} to="/training" />
         <StatCard label="Active staff" value={data.counts.staff.active} to="/staff" />
       </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <DeltaCard label="New clients" data={data.month_comparison.new_clients} />
+        <DeltaCard label="Sessions held" data={data.month_comparison.sessions_held} />
+        <DeltaCard label="Students assessed" data={data.month_comparison.new_students_assessed} />
+        <DeltaCard label="Training completed" data={data.month_comparison.training_completed} />
+        <DeltaCard label="Cases closed" data={data.month_comparison.cases_closed} />
+      </div>
+
+      <TrendChart items={data.trend_6_months} />
+
+      {data.lost_to_followup.count > 0 && (
+        <DashboardSection
+          title="Lost to follow-up (14+ days overdue)"
+          tone="danger"
+          badge={
+            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
+              {data.lost_to_followup.count}
+            </span>
+          }
+        >
+          {data.lost_to_followup.items.map((item) => (
+            <div key={item.client_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <Link to={`/counseling/${item.client_id}`} className="font-medium hover:underline">
+                  {item.name}
+                </Link>
+                <p className="text-xs text-muted-foreground">
+                  {item.file_no} · {item.psychologist.name}
+                </p>
+              </div>
+              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
+                {item.days_overdue} days overdue
+              </span>
+            </div>
+          ))}
+        </DashboardSection>
+      )}
 
       <DashboardSection
         title="Follow-ups due"
@@ -105,6 +244,132 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
       )}
 
       <DashboardSection
+        title="Waiting to start"
+        seeAllTo="/training"
+        isEmpty={data.waiting_for_training.length === 0}
+        emptyText="No subjects waiting to start."
+      >
+        {data.waiting_for_training.map((item) => (
+          <div key={`${item.assessment_id}-${item.subject}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/assessments/${item.assessment_id}`} className="font-medium hover:underline">
+                  {item.student.name}
+                </Link>
+                <span className="text-xs text-muted-foreground">{item.student.reg_no}</span>
+                <SubjectPill subject={item.subject} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {item.teacher ? `${item.teacher.name} · ` : ''}
+                {item.days_waiting} {item.days_waiting === 1 ? 'day' : 'days'} waiting
+              </p>
+            </div>
+          </div>
+        ))}
+      </DashboardSection>
+
+      <DashboardSection title="Staff workload">
+        <div className="grid gap-6 p-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Psychologists</h3>
+            {data.staff_workload.psychologists.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No active psychologists.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50 text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-2.5 py-2 font-medium">Name</th>
+                      <th className="px-2 py-2 font-medium">Active</th>
+                      <th className="px-2 py-2 font-medium">Overdue</th>
+                      <th className="px-2 py-2 font-medium">Month</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {data.staff_workload.psychologists.map((p) => (
+                      <tr key={p.id}>
+                        <td className="px-2.5 py-2 font-medium">
+                          <Link to={`/staff/${p.id}`} className="hover:underline">
+                            {p.name}
+                          </Link>
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{p.active_clients}</td>
+                        <td className={cn('px-2 py-2 tabular-nums', p.overdue_followups > 0 && 'font-semibold text-red-700')}>
+                          {p.overdue_followups}
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{p.sessions_this_month}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Teachers</h3>
+            {data.staff_workload.teachers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No active teachers.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50 text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-2.5 py-2 font-medium">Name</th>
+                      <th className="px-2 py-2 font-medium">Active</th>
+                      <th className="px-2 py-2 font-medium">Attention</th>
+                      <th className="px-2 py-2 font-medium">Done</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {data.staff_workload.teachers.map((t) => (
+                      <tr key={t.id}>
+                        <td className="px-2.5 py-2 font-medium">
+                          <Link to={`/staff/${t.id}`} className="hover:underline">
+                            {t.name}
+                          </Link>
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{t.in_progress}</td>
+                        <td className={cn('px-2 py-2 tabular-nums', t.needs_attention > 0 && 'font-semibold text-amber-800')}>
+                          {t.needs_attention}
+                        </td>
+                        <td className="px-2 py-2 tabular-nums">{t.completed_this_month}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </DashboardSection>
+
+      <DashboardSection title="System">
+        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+          <Link to="/activity?kind=failed_logins" className="rounded-lg border p-3 hover:bg-muted/40">
+            <p className="text-lg font-bold tabular-nums">{data.system.failed_logins_24h}</p>
+            <p className="text-xs text-muted-foreground">Failed logins (24h)</p>
+          </Link>
+          <div className="rounded-lg border p-3">
+            <p className="text-lg font-bold tabular-nums">{data.system.staff_not_logged_in_14_days}</p>
+            <p className="text-xs text-muted-foreground">Inactive 14+ days</p>
+          </div>
+          <Link to="/deleted" className="rounded-lg border p-3 hover:bg-muted/40">
+            <p className="text-lg font-bold tabular-nums">{data.system.deleted_records}</p>
+            <p className="text-xs text-muted-foreground">Deleted records</p>
+          </Link>
+          <div className="rounded-lg border p-3">
+            <p className="truncate text-sm font-semibold">
+              {data.system.next_holiday ? data.system.next_holiday.name : 'None'}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {data.system.next_holiday ? `Next holiday · ${formatDate(data.system.next_holiday.date)}` : 'Next holiday'}
+            </p>
+          </div>
+        </div>
+      </DashboardSection>
+
+      <DashboardSection
         title="Recent activity"
         seeAllTo="/activity"
         isEmpty={data.recent_activity.length === 0}
@@ -125,6 +390,16 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
 }
 
 function PsychologistDashboard({ data }: { data: PsychologistDashboardData }) {
+  const today = todayInIndia()
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+
+  const filteredToday = selectedDay
+    ? data.followups.today.filter((f) => f.next_followup_on === selectedDay)
+    : data.followups.today
+  const filteredNext = selectedDay
+    ? data.followups.next_7_days.filter((f) => f.next_followup_on === selectedDay)
+    : data.followups.next_7_days
+
   const nothingDue =
     data.followups.overdue.length === 0 &&
     data.followups.today.length === 0 &&
@@ -132,6 +407,12 @@ function PsychologistDashboard({ data }: { data: PsychologistDashboardData }) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        <Link to="/counseling/new" className={buttonVariants({ size: 'sm' })}>
+          <Plus aria-hidden="true" /> New client
+        </Link>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Overdue"
@@ -147,34 +428,76 @@ function PsychologistDashboard({ data }: { data: PsychologistDashboardData }) {
         <StatCard label="Sessions this week" value={data.counts.sessions_this_week} to="/counseling" />
       </div>
 
+      <DashboardSection title="This week">
+        <div className="grid grid-cols-7 gap-1.5 p-3">
+          {data.week.map((day) => {
+            const { day: label, num } = shortWeekdayLabel(day.date)
+            const isToday = day.date === today
+            const isSelected = selectedDay === day.date
+            return (
+              <button
+                key={day.date}
+                type="button"
+                onClick={() => setSelectedDay((cur) => (cur === day.date ? null : day.date))}
+                className={cn(
+                  'flex min-h-14 flex-col items-center justify-center rounded-lg border p-1.5 text-center transition-colors',
+                  isToday && 'border-foreground bg-muted/60',
+                  isSelected && 'ring-2 ring-ring',
+                )}
+              >
+                <span className="text-[11px] text-muted-foreground">{label}</span>
+                <span className="text-xs font-semibold">{num}</span>
+                <span className="mt-0.5 text-xs font-bold tabular-nums">{day.followups_count}</span>
+              </button>
+            )
+          })}
+        </div>
+      </DashboardSection>
+
       {nothingDue ? (
         <DashboardSection title="Follow-ups" isEmpty emptyText="Nothing due today. Next follow-ups will appear here.">
           {null}
         </DashboardSection>
       ) : (
         <>
-          {data.followups.overdue.length > 0 && (
+          {!selectedDay && data.followups.overdue.length > 0 && (
             <DashboardSection title="Overdue" tone="danger">
               {data.followups.overdue.map((item) => (
                 <FollowupRow key={item.client_id} item={item} showAddSession />
               ))}
             </DashboardSection>
           )}
-          {data.followups.today.length > 0 && (
+          {filteredToday.length > 0 && (
             <DashboardSection title="Today" tone="warning">
-              {data.followups.today.map((item) => (
+              {filteredToday.map((item) => (
                 <FollowupRow key={item.client_id} item={item} showAddSession />
               ))}
             </DashboardSection>
           )}
-          {data.followups.next_7_days.length > 0 && (
+          {filteredNext.length > 0 && (
             <DashboardSection title="Next 7 days">
-              {data.followups.next_7_days.map((item) => (
+              {filteredNext.map((item) => (
                 <FollowupRow key={item.client_id} item={item} showAddSession />
               ))}
             </DashboardSection>
           )}
         </>
+      )}
+
+      {data.not_seen_30_days.length > 0 && (
+        <DashboardSection title="Not seen in 30+ days">
+          {data.not_seen_30_days.map((c) => (
+            <div key={c.client_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <Link to={`/counseling/${c.client_id}`} className="font-medium hover:underline">
+                  {c.name}
+                </Link>
+                <p className="text-xs text-muted-foreground">{c.file_no}</p>
+              </div>
+              <span className="text-xs text-muted-foreground">Last activity {formatDate(c.last_activity_on)}</span>
+            </div>
+          ))}
+        </DashboardSection>
       )}
 
       {data.no_day_1.length > 0 && (
@@ -204,8 +527,30 @@ function PsychologistDashboard({ data }: { data: PsychologistDashboardData }) {
 }
 
 function TeacherDashboard({ data }: { data: TeacherDashboardData }) {
+  const pct = data.today_checklist.total > 0
+    ? Math.round((data.today_checklist.written / data.today_checklist.total) * 100)
+    : 0
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        <Link to="/assessments/new" className={buttonVariants({ size: 'sm' })}>
+          <Plus aria-hidden="true" /> New assessment
+        </Link>
+      </div>
+
+      <div className="rounded-xl border bg-card p-4">
+        <div className="flex items-center justify-between gap-2 text-sm font-medium">
+          <span>
+            Diary written today: {data.today_checklist.written} of {data.today_checklist.total}
+          </span>
+          <span className="text-xs text-muted-foreground">{pct}%</span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+          <div className="h-full bg-green-600 transition-all" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Training in progress" value={data.counts.training_in_progress} to="/training" />
         <StatCard
@@ -256,7 +601,10 @@ function TeacherDashboard({ data }: { data: TeacherDashboardData }) {
                 <span className="text-xs text-muted-foreground">{item.student.reg_no}</span>
                 <SubjectPill subject={item.subject} />
               </div>
-              <p className="text-xs text-muted-foreground">Assessed {formatDate(item.assessed_on)}</p>
+              <p className="text-xs text-muted-foreground">
+                Assessed {formatDate(item.assessed_on)} · {item.days_waiting}{' '}
+                {item.days_waiting === 1 ? 'day' : 'days'} waiting
+              </p>
             </div>
             <Link
               to={`/assessments/${item.assessment_id}`}
@@ -267,6 +615,25 @@ function TeacherDashboard({ data }: { data: TeacherDashboardData }) {
           </div>
         ))}
       </DashboardSection>
+
+      {data.completed_this_month.length > 0 && (
+        <DashboardSection title="Completed this month" seeAllTo="/training">
+          {data.completed_this_month.map((item) => (
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/training/${item.id}`} className="font-medium hover:underline">
+                  {item.student.name}
+                </Link>
+                <span className="text-xs text-muted-foreground">{item.student.reg_no}</span>
+                <SubjectPill subject={item.subject} />
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {item.completed_at ? `Completed ${formatDate(item.completed_at.slice(0, 10))}` : 'Completed'}
+              </span>
+            </div>
+          ))}
+        </DashboardSection>
+      )}
     </div>
   )
 }
@@ -296,4 +663,3 @@ export default function DashboardPage() {
     </div>
   )
 }
-

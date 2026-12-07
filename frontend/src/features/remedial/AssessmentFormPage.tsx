@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ArrowLeft } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
@@ -108,11 +109,12 @@ export default function AssessmentFormPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <Link to={backTo} className="text-sm text-muted-foreground hover:underline">
-          ← {isNew ? 'Assessments' : assessment.data?.student.name}
+        <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {isNew ? 'Assessments' : assessment.data?.student.name}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
-        {student.data && <p className="text-sm text-muted-foreground">{student.data.reg_no}</p>}
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
+        {student.data && <p className="font-mono text-xs text-muted-foreground">{student.data.reg_no}</p>}
       </div>
 
       {error && <ErrorNotice>{error}</ErrorNotice>}

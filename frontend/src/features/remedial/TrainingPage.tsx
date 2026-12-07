@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { ArrowLeft, Download, Trash2 } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -119,27 +119,28 @@ export default function TrainingPage() {
   const language = isLanguage(training.subject)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/training" className="text-sm text-muted-foreground hover:underline">
-        ← Training
+    <div className="mx-auto max-w-3xl space-y-5">
+      <Link to="/training" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Training
       </Link>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <section className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 sm:p-5">
+      <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{training.student.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{training.student.name}</h1>
             <SubjectPill subject={training.subject} />
             <TrainingStatusPill status={training.status} />
           </div>
           <p className="text-sm text-muted-foreground">
-            {training.student.reg_no}
+            <span className="font-mono text-xs">{training.student.reg_no}</span>
             {training.teacher && ` · Teacher: ${training.teacher.name}`} · Started {formatDate(training.started_on)}
             {training.completed_at && ` · Completed ${formatDateTime(training.completed_at)}`}
           </p>
-          <Link to={`/assessments/${training.assessment_id}`} className="text-sm underline">
+          <Link to={`/assessments/${training.assessment_id}`} className="inline-block text-sm text-primary hover:underline">
             View the assessment
           </Link>
         </div>
@@ -150,6 +151,7 @@ export default function TrainingPage() {
           </Link>
           {isAdmin && (
             <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
+              <Trash2 aria-hidden="true" />
               Delete
             </Button>
           )}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { FollowupBadge } from '@/features/counseling/Sessions'
@@ -21,16 +22,28 @@ export function StatCard({
   value,
   to,
   tone = 'default',
+  icon: Icon,
+  iconClass,
 }: {
   label: string
   value: number
   to?: string
   tone?: Tone
+  icon?: LucideIcon
+  /** Colours for the icon chip; the default is the brand blue. */
+  iconClass?: string
 }) {
   const content = (
-    <div className={cn('flex min-h-20 flex-col justify-between rounded-xl border p-4 transition-colors', toneClasses[tone], to && 'hover:bg-muted/40')}>
-      <p className="text-2xl font-bold tabular-nums">{value}</p>
-      <p className="text-sm text-muted-foreground">{label}</p>
+    <div className={cn('flex min-h-20 items-center gap-3.5 rounded-xl border p-4 transition-colors', toneClasses[tone], to && 'hover:bg-accent/50')}>
+      {Icon && (
+        <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary', iconClass)}>
+          <Icon className="size-[22px]" aria-hidden="true" />
+        </span>
+      )}
+      <div>
+        <p className="text-2xl font-bold tabular-nums">{value}</p>
+        <p className="text-sm text-muted-foreground">{label}</p>
+      </div>
     </div>
   )
 

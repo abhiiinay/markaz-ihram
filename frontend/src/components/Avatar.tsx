@@ -32,7 +32,7 @@ export default function Avatar({ name, photoUrl, className = 'size-9', textClass
   return (
     <span
       aria-hidden="true"
-      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-muted font-medium text-muted-foreground ${textClass}`}
+      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground ${textClass}`}
     >
       {initials}
     </span>

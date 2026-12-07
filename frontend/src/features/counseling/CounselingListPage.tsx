@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import { Download, HeartHandshake, Plus, Search } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -58,15 +58,24 @@ export default function CounselingListPage() {
   })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{isAdmin ? 'Counseling clients' : 'My clients'}</h1>
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <HeartHandshake className="size-[22px]" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{isAdmin ? 'Counseling clients' : 'My clients'}</h1>
+            <p className="text-sm text-muted-foreground">Active cases, upcoming follow-ups, and session records</p>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="lg" disabled={exporting} onClick={handleExport}>
             <Download aria-hidden="true" />
             {exporting ? 'Preparing…' : 'Export to Excel'}
           </Button>
           <Link to="/counseling/new" className={buttonVariants({ size: 'lg' })}>
+            <Plus aria-hidden="true" />
             New client
           </Link>
         </div>
@@ -77,65 +86,74 @@ export default function CounselingListPage() {
 
       <FollowupsPanel />
 
-      <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2 sm:grid-cols-[1fr_auto]'}>
-        <Input
-          type="search"
-          placeholder="Search name, phone or Reg. No"
-          aria-label="Search clients"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select
-          aria-label="Status"
-          className={selectClass}
-          value={filters.status}
-          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as ClientFilters['status'], page: 1 }))}
-        >
-          <option value="active">Active</option>
-          <option value="closed">Closed</option>
-          <option value="all">All</option>
-        </select>
-        {isAdmin && (
+      <div className="rounded-xl border bg-card p-3 shadow-xs">
+        <div className={isAdmin ? 'grid gap-2.5 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2.5 sm:grid-cols-[1fr_auto]'}>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              placeholder="Search name, phone or Reg. No"
+              aria-label="Search clients"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
           <select
-            aria-label="Psychologist"
+            aria-label="Status"
             className={selectClass}
-            value={filters.psychologist_id}
-            onChange={(e) => setFilters((f) => ({ ...f, psychologist_id: e.target.value, page: 1 }))}
+            value={filters.status}
+            onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as ClientFilters['status'], page: 1 }))}
           >
-            <option value="">All psychologists</option>
-            {psychologists.data?.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.name}
-              </option>
-            ))}
+            <option value="active">Active</option>
+            <option value="closed">Closed</option>
+            <option value="all">All</option>
           </select>
-        )}
+          {isAdmin && (
+            <select
+              aria-label="Psychologist"
+              className={selectClass}
+              value={filters.psychologist_id}
+              onChange={(e) => setFilters((f) => ({ ...f, psychologist_id: e.target.value, page: 1 }))}
+            >
+              <option value="">All psychologists</option>
+              {psychologists.data?.map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       {clients.isPending ? (
-        <p className="text-muted-foreground">Loading…</p>
+        <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground shadow-xs">Loading…</div>
       ) : clients.isError ? (
         <ErrorNotice>{getErrorMessage(clients.error)}</ErrorNotice>
       ) : (
         <>
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-muted-foreground">
+              <thead className="border-b bg-muted/40 text-left text-xs tracking-wide text-muted-foreground uppercase">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Reg. No</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="hidden px-3 py-2 font-medium md:table-cell">Phone</th>
-                  {isAdmin && <th className="hidden px-3 py-2 font-medium sm:table-cell">Psychologist</th>}
-                  <th className="hidden px-3 py-2 font-medium lg:table-cell">Last activity</th>
-                  <th className="hidden px-3 py-2 font-medium md:table-cell">Next follow-up</th>
-                  <th className="hidden px-3 py-2 font-medium lg:table-cell">Sessions</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Reg. No</th>
+                  <th className="px-4 py-3 font-medium">Name</th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">Phone</th>
+                  {isAdmin && <th className="hidden px-4 py-3 font-medium sm:table-cell">Psychologist</th>}
+                  <th className="hidden px-4 py-3 font-medium lg:table-cell">Last activity</th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">Next follow-up</th>
+                  <th className="hidden px-4 py-3 font-medium lg:table-cell">Sessions</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y">
                 {clients.data.data.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                       {filters.q || filters.psychologist_id || filters.status !== 'active'
                         ? 'No clients match these filters.'
                         : 'No clients yet. Use New client to enrol the first one.'}
@@ -143,10 +161,10 @@ export default function CounselingListPage() {
                   </tr>
                 )}
                 {clients.data.data.map((client) => (
-                  <tr key={client.id} className="border-t">
-                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{client.file_no}</td>
-                    <td className="px-3 py-2">
-                      <Link to={`/counseling/${client.id}`} className="font-medium hover:underline">
+                  <tr key={client.id} className="transition-colors hover:bg-accent/35">
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{client.file_no}</td>
+                    <td className="px-4 py-3">
+                      <Link to={`/counseling/${client.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
                         {client.name}
                       </Link>
                       <div className="text-xs text-muted-foreground">
@@ -155,19 +173,19 @@ export default function CounselingListPage() {
                       </div>
                       {isAdmin && <div className="text-xs text-muted-foreground sm:hidden">{client.psychologist.name}</div>}
                     </td>
-                    <td className="hidden px-3 py-2 md:table-cell">{client.phone}</td>
-                    {isAdmin && <td className="hidden px-3 py-2 sm:table-cell">{client.psychologist.name}</td>}
-                    <td className="hidden px-3 py-2 lg:table-cell">{formatDate(client.last_activity_on)}</td>
-                    <td className="hidden px-3 py-2 md:table-cell">
+                    <td className="hidden px-4 py-3 tabular-nums md:table-cell">{client.phone}</td>
+                    {isAdmin && <td className="hidden px-4 py-3 sm:table-cell">{client.psychologist.name}</td>}
+                    <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{formatDate(client.last_activity_on)}</td>
+                    <td className="hidden px-4 py-3 md:table-cell">
                       {client.status === 'active' && client.next_followup_on ? <FollowupBadge next={client.next_followup_on} /> : '—'}
                     </td>
-                    <td className="hidden px-3 py-2 lg:table-cell">{client.sessions_count}</td>
-                    <td className="px-3 py-2">
+                    <td className="hidden px-4 py-3 tabular-nums lg:table-cell">{client.sessions_count}</td>
+                    <td className="px-4 py-3">
                       <span
                         className={
                           client.status === 'active'
-                            ? 'rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800'
-                            : 'rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground'
+                            ? 'inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
+                            : 'inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
                         }
                       >
                         {caseStatusLabels[client.status]}
