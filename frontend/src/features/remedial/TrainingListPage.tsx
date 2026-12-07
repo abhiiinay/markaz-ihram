@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -10,11 +11,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { selectClass } from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+import { downloadExport } from '@/features/exports/download'
 import { getQueue, listTeachers, listTraining, startTraining, type QueueItem, type TrainingFilters } from './api'
 import { SubjectPill, TrainingStatusPill } from './components'
 import { subjectLabels, subjects, trainingStatusLabels, type TrainingStatus } from './options'
 
-const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'completed', 'all']
+const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'completed', 'discontinued', 'all']
 
 /**
  * Training: first the students waiting to start (subjects an assessment marked
@@ -28,8 +30,21 @@ export default function TrainingListPage() {
   const me = useMe()
   const isAdmin = me.data?.role === 'admin'
   const [error, setError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<TrainingFilters>({ q: '', status: 'in_progress', subject: '', teacher_id: '', page: 1 })
+
+  const handleExport = async () => {
+    setExporting(true)
+    setError(null)
+    try {
+      await downloadExport('training-records', filters)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : getErrorMessage(e))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -59,11 +74,17 @@ export default function TrainingListPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Training</h1>
-        <p className="text-sm text-muted-foreground">
-          Students an assessment marked as needing remedial wait here until their training is started.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Training</h1>
+          <p className="text-sm text-muted-foreground">
+            Students an assessment marked as needing remedial wait here until their training is started.
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="lg" disabled={exporting} onClick={handleExport}>
+          <Download aria-hidden="true" />
+          {exporting ? 'Preparing…' : 'Export to Excel'}
+        </Button>
       </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}

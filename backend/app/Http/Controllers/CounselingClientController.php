@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Counseling clients. Access is checked on each route with CounselingClientPolicy,
@@ -24,32 +25,15 @@ class CounselingClientController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate([
+        $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['active', 'closed', 'all'])],
             'psychologist_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
-        $user = $request->user();
-        $status = $request->input('status', CaseStatus::Active->value);
-
         $clients = CounselingClient::query()
-            ->visibleTo($user)
-            ->with('psychologist:id,name')
-            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
-            // Only the admin can look at another psychologist's clients.
-            ->when($user->role === Role::Admin && $request->filled('psychologist_id'),
-                fn ($q) => $q->where('psychologist_id', $request->integer('psychologist_id')))
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $term = '%'.addcslashes($request->input('q'), '%_\\').'%';
-                $query->where(fn ($q) => $q
-                    ->where('name', 'like', $term)
-                    ->orWhere('phone', 'like', $term)
-                    ->orWhere('file_no', 'like', $term));
-            })
-            ->orderByDesc('last_activity_on')
-            ->orderByDesc('id')
+            ->forList($request->user(), $filters)
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
@@ -112,5 +96,78 @@ class CounselingClientController extends Controller
         $client->save();
 
         return new CounselingClientResource($client->load('psychologist:id,name'));
+    }
+
+    public function updateStatus(Request $request, CounselingClient $client)
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in([CaseStatus::Active->value, CaseStatus::Closed->value])],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $nextStatus = CaseStatus::from($data['status']);
+        $client->status = $nextStatus;
+        if ($nextStatus === CaseStatus::Closed) {
+            $client->next_followup_on = null;
+        } else {
+            $client->next_followup_on = $client->sessions()->orderByDesc('day_no')->value('next_followup_on');
+        }
+        $client->updated_by = $request->user()->id;
+        $client->save();
+
+        return new CounselingClientResource($client->load('psychologist:id,name'));
+    }
+
+    public function rescheduleFollowup(Request $request, CounselingClient $client)
+    {
+        if ($client->status !== CaseStatus::Active) {
+            throw ValidationException::withMessages(['status' => 'Reopen the case first.']);
+        }
+
+        $data = $request->validate([
+            'next_followup_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.today()->toDateString()],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $latest = $client->sessions()->orderByDesc('day_no')->first();
+        if ($latest && $data['next_followup_on'] <= $latest->held_on->toDateString()) {
+            throw ValidationException::withMessages([
+                'next_followup_on' => 'The next follow-up must be after the latest session date ('.$latest->held_on->format('j M Y').').',
+            ]);
+        }
+
+        $user = $request->user();
+        $oldYmd = $client->next_followup_on?->toDateString();
+        $oldLabel = $client->next_followup_on?->format('j M Y') ?? '—';
+        $newLabel = Carbon::parse($data['next_followup_on'])->format('j M Y');
+        $reason = filled($data['reason'] ?? null) ? trim((string) $data['reason']) : null;
+
+        DB::transaction(function () use ($client, $latest, $data, $user, $oldYmd, $oldLabel, $newLabel, $reason) {
+            $client->forceFill([
+                'next_followup_on' => $data['next_followup_on'],
+                'updated_by' => $user->id,
+            ])->save();
+
+            if ($latest) {
+                DB::table('counseling_sessions')
+                    ->where('id', $latest->id)
+                    ->update(['next_followup_on' => $data['next_followup_on']]);
+            }
+
+            $summary = "Moved the next follow-up of client {$client->file_no} from {$oldLabel} to {$newLabel}";
+            if ($reason) {
+                $summary .= " ({$reason})";
+            }
+
+            ActivityLog::record('counseling', 'rescheduled', $client, $user, properties: [
+                'file_no' => $client->file_no,
+                'from' => $oldYmd,
+                'to' => $data['next_followup_on'],
+                'reason' => $reason,
+                'summary' => $summary,
+            ]);
+        });
+
+        return new CounselingClientResource($client->fresh()->load('psychologist:id,name'));
     }
 }

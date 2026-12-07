@@ -93,8 +93,14 @@ export default function CounselingFormPage() {
     },
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: ['counseling'] })
-      const notice = isNew ? `${saved.name} is enrolled as ${saved.file_no}.` : 'Changes saved.'
-      navigate(`/counseling/${saved.id}`, { state: { notice } })
+      if (isNew) {
+        // Counseling starts with Day 1, straight after enrolment.
+        navigate(`/counseling/${saved.id}/sessions/new`, {
+          state: { notice: `${saved.name} is enrolled as ${saved.file_no}.`, enrolled: true },
+        })
+      } else {
+        navigate(`/counseling/${saved.id}`, { state: { notice: 'Changes saved.' } })
+      }
     },
     onError: (e) => {
       const fieldErrors = getFieldErrors(e)

@@ -16,4 +16,9 @@ class RemedialStudentPolicy
             ? Response::allow()
             : Response::denyAsNotFound();
     }
+
+    public function reassign(User $user, RemedialStudent $student): bool
+    {
+        return $user->role === Role::Admin;
+    }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -83,16 +84,18 @@ function GenogramLayout({
     const container = content.current
     if (!container) return
     const base = container.getBoundingClientRect()
+    const scaleX = container.offsetWidth > 0 ? base.width / container.offsetWidth : 1
+    const scaleY = container.offsetHeight > 0 ? base.height / container.offsetHeight : 1
     const rect = (id: string) => {
       const el = nodes.current.get(id)
       if (!el) return null
       const b = el.getBoundingClientRect()
       return {
-        left: b.left - base.left,
-        right: b.right - base.left,
-        top: b.top - base.top,
-        cx: (b.left + b.right) / 2 - base.left,
-        cy: (b.top + b.bottom) / 2 - base.top,
+        left: (b.left - base.left) / scaleX,
+        right: (b.right - base.left) / scaleX,
+        top: (b.top - base.top) / scaleY,
+        cx: ((b.left + b.right) / 2 - base.left) / scaleX,
+        cy: ((b.top + b.bottom) / 2 - base.top) / scaleY,
       }
     }
     type R = NonNullable<ReturnType<typeof rect>>
@@ -122,18 +125,19 @@ function GenogramLayout({
     const client = rect(clientId)
     const partner = hasSpouse ? rect('spouse') : null
     if (client && partner) {
-      segments.push([client.right, client.cy, partner.left, partner.cy])
+      const cy = (client.cy + partner.cy) / 2
+      segments.push([client.right, cy, partner.left, cy])
       const mid = (client.right + partner.left) / 2
       const slashes = maritalStatus ? (marriageSlashes[maritalStatus] ?? 0) : 0
       for (let i = 0; i < slashes; i++) {
         const offset = (i - (slashes - 1) / 2) * 7
-        segments.push([mid + offset - 4, client.cy + 7, mid + offset + 4, client.cy - 7])
+        segments.push([mid + offset - 4, cy + 7, mid + offset + 4, cy - 7])
       }
       if (maritalStatus && maritalStatus !== 'married') {
-        label = { x: mid, y: client.cy - 12, text: maritalStatusLabels[maritalStatus] }
+        label = { x: mid, y: cy - 12, text: maritalStatusLabels[maritalStatus] }
       }
       const own = childIds ? childIds.split(',').map(rect).filter((r): r is R => r !== null) : []
-      hang(mid, client.cy, own)
+      hang(mid, cy, own)
     }
 
     const next: Drawing = {
@@ -154,6 +158,23 @@ function GenogramLayout({
     const observer = new ResizeObserver(() => measure())
     observer.observe(content.current)
     return () => observer.disconnect()
+  }, [measure])
+
+  useEffect(() => {
+    const onPrint = () => {
+      flushSync(() => {
+        measure()
+      })
+    }
+    window.addEventListener('beforeprint', onPrint)
+    window.addEventListener('afterprint', onPrint)
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('print') : null
+    media?.addEventListener?.('change', onPrint)
+    return () => {
+      window.removeEventListener('beforeprint', onPrint)
+      window.removeEventListener('afterprint', onPrint)
+      media?.removeEventListener?.('change', onPrint)
+    }
   }, [measure])
 
   // On a phone a wide tree scrolls sideways: the first time it is wider than the

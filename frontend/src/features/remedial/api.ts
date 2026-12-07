@@ -144,6 +144,8 @@ export type Training = Record<NarrativeField, string | null> & {
   status: TrainingStatus
   started_on: string
   completed_at: string | null
+  discontinued_reason: string | null
+  discontinued_at: string | null
   assessment_id: number
   student: Student
   teacher: PersonRef | null
@@ -275,4 +277,31 @@ export async function saveSignature(
 export async function deleteSignature(id: number, slot: SignatureSlot): Promise<Training> {
   const { data } = await api.delete<{ data: Training }>(`/api/remedial/training/${id}/signatures/${slot}`)
   return data.data
+}
+
+export async function logTrainingPrint(id: number): Promise<void> {
+  await api.post(`/api/remedial/training/${id}/printed`)
+}
+
+export async function assignStudent(studentId: number, teacherId: number): Promise<Student> {
+  const { data } = await api.patch<{ data: Student }>(`/api/remedial/students/${studentId}/assign`, {
+    teacher_id: teacherId,
+  })
+  return data.data
+}
+
+export async function deleteStudent(studentId: number, reason: string): Promise<void> {
+  await api.delete(`/api/remedial/students/${studentId}`, { data: { reason } })
+}
+
+export async function discontinueTraining(id: number, reason: string): Promise<Training> {
+  const { data } = await api.patch<{ data: Training }>(`/api/remedial/training/${id}/status`, {
+    status: 'discontinued',
+    reason,
+  })
+  return data.data
+}
+
+export async function deleteTraining(id: number, reason: string): Promise<void> {
+  await api.delete(`/api/remedial/training/${id}`, { data: { reason } })
 }

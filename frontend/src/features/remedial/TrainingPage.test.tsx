@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import TrainingPage from './TrainingPage'
 import { addDay, completeTraining, getTraining, reopenTraining, updateDay, updateTraining } from './api'
-import { renderAt, student, training } from './testing'
+import { renderAt, training } from './testing'
 import type { Training } from './api'
 
 const auth = vi.hoisted(() => ({ role: 'teacher' }))
@@ -42,10 +42,11 @@ const withDays = (days: number): Training => ({
 
 // --- The diary: only Day 1, then "+ Add day" -------------------------------
 
-test('starts with only Day 1 on offer', async () => {
+test('starts with only Day 1 on offer and links to Save as PDF', async () => {
   open()
 
   expect(await screen.findByLabelText('Diary note for day 1')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Save as PDF' })).toHaveAttribute('href', '/training/31/print')
   expect(screen.queryByLabelText('Diary note for day 2')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Add day/ })).not.toBeInTheDocument()
 })
@@ -111,138 +112,37 @@ test('a saved day can be edited', async () => {
   expect(updateDay).toHaveBeenCalledWith(31, 1, { entry_date: '2026-12-01', note: 'Better note' })
 })
 
-// --- The paper's order and headings ----------------------------------------
-
-test('lays the record out page by page, in the order of the paper Training Record', async () => {
-  open()
-
-  await screen.findByRole('region', { name: 'Summary' })
-  expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
-    'Training Record',
-    'Details',
-    'Summary',
-    'Assessment on the day of registration',
-    'Therapeutic Diary',
-    'Post Remedial Report on last Day',
-    'Remarks and signatures',
-    'Feedback',
-  ])
-  for (const heading of ['Training Record', 'SUMMARY', 'ASSESSMENT ON THE DAY OF REGISTRATION', 'Therapeutic Diary', 'Post Remedial Report on last Day', 'Demographic Data']) {
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
-  }
-})
-
-test('fills the demographic data in from the assessment, with the teacher as consultant', async () => {
-  open()
-
-  const details = within(await screen.findByRole('region', { name: 'Details' }))
-  expect(details.getByText('Karanthur')).toBeInTheDocument()
-  expect(details.getByText('Abdul Rahman')).toBeInTheDocument()
-  expect(details.getByText('Class 4')).toBeInTheDocument()
-  expect(details.getByText('9876543210')).toBeInTheDocument()
-  expect(details.getByText('Female')).toBeInTheDocument()
-  expect(details.getByText('Ustad Anwar')).toBeInTheDocument()
-  expect(details.getAllByText(student.name).length).toBeGreaterThan(0)
-  // Not typed again here: they belong to the assessment.
-  expect(details.queryByLabelText('Place')).not.toBeInTheDocument()
-})
+// --- The two forms around the diary ---------------------------------------
 
 test('a language has reading, copying and writing; arithmetic has one box', async () => {
   const { unmount } = open()
-  expect(await screen.findByLabelText('Reading on the day of registration')).toBeInTheDocument()
-  expect(screen.getByLabelText('Copying on the last day')).toBeInTheDocument()
+  expect(await screen.findByLabelText('Reading (day of registration)')).toBeInTheDocument()
+  expect(screen.getByLabelText('Copying (post-remedial report, last day)')).toBeInTheDocument()
   unmount()
 
   open({ ...training, subject: 'arithmetic' })
-  expect(await screen.findByLabelText('Arithmetic on the day of registration')).toBeInTheDocument()
-  expect(screen.getByLabelText('Arithmetic on the last day')).toBeInTheDocument()
-  expect(screen.queryByLabelText('Reading on the day of registration')).not.toBeInTheDocument()
+  expect(await screen.findByLabelText('Assessment on the day of registration')).toBeInTheDocument()
+  expect(screen.getByLabelText('Post-remedial report on the last day')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Reading (day of registration)')).not.toBeInTheDocument()
 })
 
-test('each page saves on its own, and its Save stays off until something changes', async () => {
-  vi.mocked(updateTraining).mockResolvedValue({ ...training, therapies_administered: 'Phonics games' })
+test('saving the registration sends only that group, and stays off until something changes', async () => {
+  vi.mocked(updateTraining).mockResolvedValue({ ...training, diagnosis: 'Dyslexia suspected' })
   const user = userEvent.setup()
-  open({ ...training, complaints_at_registration: 'Cannot read Arabic letters' })
+  open({ ...training, baseline_reading: 'Reads letters only' })
 
-  const summary = within(await screen.findByRole('form', { name: 'Summary' }))
-  expect(summary.getByLabelText('Complaints presented at the time of registration')).toHaveValue('Cannot read Arabic letters')
-  expect(summary.getByRole('button', { name: 'Save summary' })).toBeDisabled()
+  const registration = within(await screen.findByRole('group', { name: 'Registration' }))
+  expect(registration.getByLabelText('Reading (day of registration)')).toHaveValue('Reads letters only')
+  expect(registration.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-  await user.type(summary.getByLabelText('Therapies administered'), 'Phonics games')
-  await user.click(summary.getByRole('button', { name: 'Save summary' }))
+  await user.type(registration.getByLabelText('Diagnosis'), 'Dyslexia suspected')
+  await user.click(registration.getByRole('button', { name: 'Save' }))
 
-  expect(await summary.findByText('Saved.')).toBeInTheDocument()
+  expect(await registration.findByText('Saved.')).toBeInTheDocument()
   const sent = vi.mocked(updateTraining).mock.calls[0]
   expect(sent[0]).toBe(31)
-  expect(sent[1]).toMatchObject({
-    started_on: '2026-12-05',
-    complaints_at_registration: 'Cannot read Arabic letters',
-    therapies_administered: 'Phonics games',
-    improvements: null,
-  })
+  expect(sent[1]).toMatchObject({ started_on: '2026-12-05', diagnosis: 'Dyslexia suspected', baseline_reading: 'Reads letters only', complaints_at_registration: null })
   expect(sent[1]).not.toHaveProperty('remarks')
-  expect(sent[1]).not.toHaveProperty('diagnosis')
-})
-
-// --- The admin reads first, with Edit above ---------------------------------
-
-test('the admin sees the record read-only, with Edit at the top', async () => {
-  auth.role = 'admin'
-  open({ ...withDays(1), diagnosis: 'Dyslexia suspected', improvements: 'Reads two-letter words' })
-
-  expect(await screen.findByText('Dyslexia suspected')).toBeInTheDocument()
-  expect(screen.getByText('Reads two-letter words')).toBeInTheDocument()
-  expect(screen.getByText('Note for day 1')).toBeInTheDocument()
-  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Add day/ })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Sign/ })).not.toBeInTheDocument()
-
-  const edit = screen.getByRole('button', { name: 'Edit' })
-  // Above the record's first page.
-  expect(edit.compareDocumentPosition(screen.getByRole('region', { name: 'Training Record' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-})
-
-test('Edit opens the boxes for typing, and Done editing closes them again', async () => {
-  auth.role = 'admin'
-  const user = userEvent.setup()
-  open({ ...training, diagnosis: 'Dyslexia suspected' })
-
-  await user.click(await screen.findByRole('button', { name: 'Edit' }))
-  expect(screen.getByLabelText('Diagnosis')).toHaveValue('Dyslexia suspected')
-  expect(screen.getByRole('button', { name: 'Sign as Chief Remediator' })).toBeInTheDocument()
-
-  await user.click(screen.getAllByRole('button', { name: 'Done editing' })[0])
-  expect(screen.queryByLabelText('Diagnosis')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
-})
-
-test('Done editing warns before dropping typing that was not saved', async () => {
-  auth.role = 'admin'
-  const user = userEvent.setup()
-  open()
-
-  await user.click(await screen.findByRole('button', { name: 'Edit' }))
-  await user.type(screen.getByRole('textbox', { name: 'Remarks' }), 'Half a sentence')
-  await user.click(screen.getAllByRole('button', { name: 'Done editing' })[0])
-
-  const dialog = await screen.findByRole('alertdialog')
-  expect(dialog).toHaveTextContent('Remarks')
-  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-  expect(screen.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Half a sentence')
-
-  await user.click(screen.getAllByRole('button', { name: 'Done editing' })[0])
-  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }))
-  expect(screen.queryByText('Half a sentence')).not.toBeInTheDocument()
-  expect(updateTraining).not.toHaveBeenCalled()
-})
-
-test('a teacher opens the record ready to fill in, and can switch to the read-only view', async () => {
-  const user = userEvent.setup()
-  open()
-
-  expect(await screen.findByLabelText('Diagnosis')).toBeInTheDocument()
-  await user.click(screen.getAllByRole('button', { name: 'Done editing' })[0])
-  expect(screen.queryByLabelText('Diagnosis')).not.toBeInTheDocument()
 })
 
 // --- Finishing ----------------------------------------------------------------
@@ -278,15 +178,15 @@ test('shows the reason when completing is refused', async () => {
 
 const completed: Training = { ...withDays(2), status: 'completed', completed_at: '2026-12-06T10:00:00+05:30' }
 
-test('a completed training is read-only, with no Edit', async () => {
+test('a completed training is read-only', async () => {
   open(completed)
 
   expect(await screen.findByText(/This training is completed/)).toBeInTheDocument()
   expect(screen.getByText('Note for day 2')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Add day/ })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
-  expect(screen.queryByLabelText('Diagnosis')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Edit day/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Diagnosis')).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Reopen' })).not.toBeInTheDocument() // the admin only
 })
 
@@ -306,20 +206,20 @@ test('only the admin can reopen a completed training', async () => {
 test('a teacher signs for themselves and the parent, but the supervisors sign through the admin', async () => {
   open()
 
-  expect(await screen.findByRole('button', { name: 'Sign as Therapist / Remediator' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Sign as Parent' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Sign as Chief Remediator' })).not.toBeInTheDocument()
-  expect(screen.getAllByText('Signed through the admin.')).toHaveLength(3)
+  const signatures = within(await screen.findByRole('group', { name: 'Signatures' }))
+  expect(signatures.getByRole('button', { name: 'Sign as Therapist / Remediator' })).toBeInTheDocument()
+  expect(signatures.getByRole('button', { name: 'Sign as Parent' })).toBeInTheDocument()
+  expect(signatures.queryByRole('button', { name: 'Sign as Chief Remediator' })).not.toBeInTheDocument()
+  expect(signatures.getAllByText('Signed through the admin.')).toHaveLength(3)
 })
 
-test('the admin can sign every line once editing', async () => {
+test('the admin can sign every line', async () => {
   auth.role = 'admin'
-  const user = userEvent.setup()
   open()
 
-  await user.click(await screen.findByRole('button', { name: 'Edit' }))
+  const signatures = within(await screen.findByRole('group', { name: 'Signatures' }))
   for (const label of ['Therapist / Remediator', 'Parent', 'Chief Remediator', 'Coordinator', 'Head of the Department']) {
-    expect(screen.getByRole('button', { name: `Sign as ${label}` })).toBeInTheDocument()
+    expect(signatures.getByRole('button', { name: `Sign as ${label}` })).toBeInTheDocument()
   }
 })
 
@@ -334,6 +234,7 @@ test('shows a signature that has been given, with who signed and a way to sign a
 
   const image = await screen.findByRole('img', { name: 'Parent signature' })
   expect(image).toHaveAttribute('src', '/api/remedial/training/31/signatures/parent?v=1')
+  expect(screen.getByText(/Abdul Rahman/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Sign again as Parent' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Remove Parent signature' })).toBeInTheDocument()
 })

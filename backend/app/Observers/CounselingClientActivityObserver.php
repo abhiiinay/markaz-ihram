@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Enums\CaseStatus;
 use App\Models\CounselingClient;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,15 @@ class CounselingClientActivityObserver extends RecordsActivity
                 'from' => User::find($model->getOriginal('psychologist_id'))?->name,
                 'to' => User::find($model->psychologist_id)?->name,
             ];
+        }
+
+        if ($event === 'updated' && $changed === ['status']) {
+            $extra['summary'] = $model->status === CaseStatus::Closed
+                ? "Closed case {$model->file_no}"
+                : "Reopened case {$model->file_no}";
+            if (filled(request('note'))) {
+                $extra['note'] = trim((string) request('note'));
+            }
         }
 
         return $extra;

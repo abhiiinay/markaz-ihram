@@ -5,7 +5,7 @@ import { homeFor, useMe } from '@/lib/auth'
 import LoginPage from '@/pages/LoginPage'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
 import ResetPasswordPage from '@/pages/ResetPasswordPage'
-import AdminHomePage from '@/pages/AdminHomePage'
+import DashboardPage from '@/features/dashboard/DashboardPage'
 import StaffListPage from '@/features/staff/StaffListPage'
 import StaffFormPage from '@/features/staff/StaffFormPage'
 import StaffDetailPage from '@/features/staff/StaffDetailPage'
@@ -13,13 +13,18 @@ import StaffTypePage from '@/features/staff/StaffTypePage'
 import CounselingListPage from '@/features/counseling/CounselingListPage'
 import CounselingFormPage from '@/features/counseling/CounselingFormPage'
 import CounselingClientPage from '@/features/counseling/CounselingClientPage'
+import CounselingPrintPage from '@/features/counseling/CounselingPrintPage'
+import SessionFormPage from '@/features/counseling/SessionFormPage'
 import ProfilePage from '@/features/profile/ProfilePage'
 import AssessmentListPage from '@/features/remedial/AssessmentListPage'
 import AssessmentFormPage from '@/features/remedial/AssessmentFormPage'
 import AssessmentPage from '@/features/remedial/AssessmentPage'
 import TrainingListPage from '@/features/remedial/TrainingListPage'
 import TrainingPage from '@/features/remedial/TrainingPage'
+import TrainingPrintPage from '@/features/remedial/TrainingPrintPage'
 import ActivityPage from '@/features/activity/ActivityPage'
+import DeletedRecordsPage from '@/features/deleted/DeletedRecordsPage'
+import SettingsPage from '@/features/settings/SettingsPage'
 
 
 /** Any other address: the user's own home route, or login. */
@@ -38,11 +43,19 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route element={<RequireAuth />}>
+        <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
+          <Route path="/counseling/:id/print" element={<CounselingPrintPage />} />
+        </Route>
+        <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
+          <Route path="/training/:id/print" element={<TrainingPrintPage />} />
+        </Route>
         <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<AdminHomePage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
            <Route path="/profile" element={<ProfilePage />} />
           <Route element={<RequireAuth roles={['admin']} />}>
            <Route path="/activity" element={<ActivityPage />} />
+            <Route path="/deleted" element={<DeletedRecordsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/staff" element={<StaffListPage />} />
             <Route path="/staff/new" element={<StaffTypePage />} />
             <Route path="/staff/new/:type" element={<StaffFormPage />} />
@@ -54,6 +67,8 @@ export default function App() {
             <Route path="/counseling/new" element={<CounselingFormPage />} />
             <Route path="/counseling/:id" element={<CounselingClientPage />} />
             <Route path="/counseling/:id/edit" element={<CounselingFormPage />} />
+            <Route path="/counseling/:id/sessions/new" element={<SessionFormPage />} />
+            <Route path="/counseling/:id/sessions/:sessionId/edit" element={<SessionFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
             <Route path="/assessments" element={<AssessmentListPage />} />

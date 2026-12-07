@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\RemedialSubject;
 use App\Enums\Role;
+use App\Enums\TrainingStatus;
 use App\Http\Requests\StoreAssessmentRequest;
 use App\Http\Requests\UpdateAssessmentRequest;
 use App\Http\Resources\AssessmentListResource;
@@ -12,6 +13,7 @@ use App\Http\Resources\RemedialStudentResource;
 use App\Models\RemedialAssessment;
 use App\Models\RemedialAssessmentResult;
 use App\Models\RemedialStudent;
+use App\Models\TrainingRecord;
 use App\Models\User;
 use App\Support\ActivityLog;
 use Illuminate\Http\Request;
@@ -19,6 +21,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -29,29 +32,14 @@ class RemedialAssessmentController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate([
+        $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'teacher_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
-        $user = $request->user();
-
         $assessments = RemedialAssessment::query()
-            ->visibleTo($user)
-            ->with(['student.teacher:id,name', 'results', 'trainingRecords:id,assessment_id,subject,status'])
-            // Only the admin can look at another teacher's students.
-            ->when($user->role === Role::Admin && $request->filled('teacher_id'),
-                fn ($q) => $q->whereHas('student', fn ($s) => $s->where('teacher_id', $request->integer('teacher_id'))))
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $term = '%'.addcslashes($request->input('q'), '%_\\').'%';
-                $query->whereHas('student', fn ($s) => $s->where(fn ($q) => $q
-                    ->where('name', 'like', $term)
-                    ->orWhere('phone', 'like', $term)
-                    ->orWhere('reg_no', 'like', $term)));
-            })
-            ->orderByDesc('assessed_on')
-            ->orderByDesc('id')
+            ->forList($request->user(), $filters)
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
@@ -62,6 +50,39 @@ class RemedialAssessmentController extends Controller
     public function student(RemedialStudent $student)
     {
         return new RemedialStudentResource($student->load('teacher:id,name'));
+    }
+
+    /** Reassign a student and their in-progress training records to another active teacher (admin only). */
+    public function assign(Request $request, RemedialStudent $student)
+    {
+        $data = $request->validate([
+            'teacher_id' => [
+                'required',
+                'integer',
+                Rule::notIn([$student->teacher_id]),
+                Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', Role::Teacher->value)->where('is_active', true)),
+            ],
+        ]);
+
+        $teacherId = (int) $data['teacher_id'];
+        $userId = $request->user()->id;
+
+        DB::transaction(function () use ($student, $teacherId, $userId) {
+            $student->forceFill([
+                'teacher_id' => $teacherId,
+                'updated_by' => $userId,
+            ])->save();
+
+            TrainingRecord::query()
+                ->where('student_id', $student->id)
+                ->where('status', TrainingStatus::InProgress)
+                ->update([
+                    'teacher_id' => $teacherId,
+                    'updated_by' => $userId,
+                ]);
+        });
+
+        return new RemedialStudentResource($student->fresh()->load('teacher:id,name'));
     }
 
     public function store(StoreAssessmentRequest $request)

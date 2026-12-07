@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -9,6 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { selectClass } from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+import { downloadExport } from '@/features/exports/download'
 import { listAssessments, listTeachers, type AssessmentFilters } from './api'
 import { SubjectPill } from './components'
 
@@ -20,6 +22,20 @@ export default function AssessmentListPage() {
   const isAdmin = me.data?.role === 'admin'
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<AssessmentFilters>({ q: '', teacher_id: '', page: 1 })
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+
+  const handleExport = async () => {
+    setExporting(true)
+    setExportError(null)
+    try {
+      await downloadExport('remedial-students', filters)
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : getErrorMessage(e))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   // Search as you type, after a short pause.
   useEffect(() => {
@@ -45,12 +61,19 @@ export default function AssessmentListPage() {
             The first step: find out which subjects a student needs remedial in.
           </p>
         </div>
-        <Link to="/assessments/new" className={buttonVariants({ size: 'lg' })}>
-          New assessment
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="lg" disabled={exporting} onClick={handleExport}>
+            <Download aria-hidden="true" />
+            {exporting ? 'Preparing…' : 'Export to Excel'}
+          </Button>
+          <Link to="/assessments/new" className={buttonVariants({ size: 'lg' })}>
+            New assessment
+          </Link>
+        </div>
       </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
+      {exportError && <ErrorNotice>{exportError}</ErrorNotice>}
 
       <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto]' : undefined}>
         <Input

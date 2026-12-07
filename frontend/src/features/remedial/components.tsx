@@ -21,7 +21,9 @@ export function TrainingStatusPill({ status }: { status: TrainingStatus }) {
     <span
       className={cn(
         'rounded-full px-2.5 py-0.5 text-xs font-medium',
-        status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800',
+        status === 'completed' && 'bg-green-100 text-green-800',
+        status === 'in_progress' && 'bg-blue-100 text-blue-800',
+        status === 'discontinued' && 'bg-muted text-muted-foreground',
       )}
     >
       {trainingStatusLabels[status]}

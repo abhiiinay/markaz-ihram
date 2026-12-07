@@ -50,8 +50,8 @@ class TrainingDayController extends Controller
 
     private function refuseWhenCompleted(TrainingRecord $training): void
     {
-        if ($training->isCompleted()) {
-            throw ValidationException::withMessages(['status' => 'This training is completed. The admin can reopen it to make changes.']);
+        if ($training->isLocked()) {
+            throw ValidationException::withMessages(['status' => 'This training is locked. The admin can reopen it to make changes.']);
         }
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\CounselingClient;
+use App\Models\CounselingSession;
 use App\Models\RemedialAssessment;
 use App\Models\RemedialStudent;
 use App\Models\TrainingDay;
@@ -21,6 +22,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ActivityResource extends JsonResource
 {
     private const LABELS = [
+        'day_no' => 'Day', 'held_on' => 'Session date', 'notes' => 'Session notes',
+        'next_followup_on' => 'Next follow-up', 'closes_case' => 'Closes the case',
         'name' => 'Name', 'email' => 'Email', 'phone' => 'Phone', 'gender' => 'Gender', 'role' => 'Role',
         'is_active' => 'Status', 'designation' => 'Designation', 'rci_crr_no' => 'RCI CRR No.',
         'qualifications' => 'Qualifications', 'work_history' => 'Work history', 'languages' => 'Languages',
@@ -71,8 +74,8 @@ class ActivityResource extends JsonResource
         $file = $this->getProperty('file_no') ?? ($this->subject instanceof CounselingClient ? $this->subject->file_no : 'a client');
         $changed = $this->getProperty('changed', []);
 
-        // Remedial lines carry a ready-made sentence, written when the change was saved.
-        if ($this->log_name === 'remedial' && ($text = $this->getProperty('summary'))) {
+        // Remedial, counseling and settings lines carry a ready-made sentence.
+        if (in_array($this->log_name, ['remedial', 'counseling', 'settings'], true) && ($text = $this->getProperty('summary'))) {
             return $text;
         }
 
@@ -141,6 +144,7 @@ class ActivityResource extends JsonResource
         return match (true) {
             $this->subject instanceof User => ['type' => 'staff', 'id' => $this->subject->id, 'label' => $this->subject->name],
             $this->subject instanceof CounselingClient => ['type' => 'counseling', 'id' => $this->subject->id, 'label' => $this->subject->file_no],
+            $this->subject instanceof CounselingSession => ['type' => 'counseling', 'id' => $this->subject->client_id, 'label' => $this->getProperty('file_no', 'client')],
             $this->subject instanceof RemedialAssessment => ['type' => 'assessment', 'id' => $this->subject->id, 'label' => $this->getProperty('reg_no', 'assessment')],
             $this->subject instanceof TrainingRecord => ['type' => 'training', 'id' => $this->subject->id, 'label' => $this->getProperty('reg_no', 'training')],
             $this->subject instanceof TrainingDay, $this->subject instanceof TrainingSignature => ['type' => 'training', 'id' => $this->subject->training_record_id, 'label' => $this->getProperty('reg_no', 'training')],

@@ -49,6 +49,7 @@ class TrainingRecord extends Model
             'status' => TrainingStatus::class,
             'started_on' => 'date',
             'completed_at' => 'datetime',
+            'discontinued_at' => 'datetime',
             ...array_fill_keys(self::NARRATIVE_FIELDS, 'encrypted'),
         ];
     }
@@ -83,6 +84,11 @@ class TrainingRecord extends Model
         return $this->status === TrainingStatus::Completed;
     }
 
+    public function isLocked(): bool
+    {
+        return $this->status !== TrainingStatus::InProgress;
+    }
+
     /** The post-remedial report on the last day: the three language boxes, or arithmetic's one. */
     public function finalReportFilled(): bool
     {
@@ -107,5 +113,31 @@ class TrainingRecord extends Model
             Role::Teacher => $query->where('teacher_id', $user->id),
             default => $query->whereRaw('1 = 0'),
         };
+    }
+
+    /**
+     * @param  array{q?: ?string, status?: ?string, subject?: ?string, teacher_id?: int|string|null}  $filters
+     */
+    public function scopeForList(Builder $query, User $user, array $filters): Builder
+    {
+        $status = $filters['status'] ?? TrainingStatus::InProgress->value;
+
+        return $query
+            ->visibleTo($user)
+            ->with(['student:id,reg_no,name,gender,age', 'teacher:id,name'])
+            ->withCount('days')
+            ->withMax('days as last_entry_on', 'entry_date')
+            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            ->when(filled($filters['subject'] ?? null), fn (Builder $q) => $q->where('subject', $filters['subject']))
+            ->when($user->role === Role::Admin && filled($filters['teacher_id'] ?? null),
+                fn (Builder $q) => $q->where('teacher_id', (int) $filters['teacher_id']))
+            ->when(filled($filters['q'] ?? null), function (Builder $query) use ($filters) {
+                $term = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
+                $query->whereHas('student', fn (Builder $s) => $s->where(fn (Builder $q) => $q
+                    ->where('name', 'like', $term)
+                    ->orWhere('reg_no', 'like', $term)));
+            })
+            ->orderByDesc('started_on')
+            ->orderByDesc('id');
     }
 }

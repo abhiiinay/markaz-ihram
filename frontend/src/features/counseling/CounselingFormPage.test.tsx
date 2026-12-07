@@ -29,6 +29,7 @@ function renderNewClientForm() {
         <Routes>
           <Route path="/counseling/new" element={<CounselingFormPage />} />
           <Route path="/counseling/:id" element={<p>Client file</p>} />
+          <Route path="/counseling/:id/sessions/new" element={<p>Day 1 session form</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -68,7 +69,7 @@ test('a psychologist enrols for themselves: no psychologist choice', async () =>
   await fillRequired(user)
   await user.click(screen.getByRole('button', { name: 'Enrol client' }))
 
-  expect(await screen.findByText('Client file')).toBeInTheDocument()
+  expect(await screen.findByText('Day 1 session form')).toBeInTheDocument()
   const input = vi.mocked(createClient).mock.calls[0][0]
   expect(input).not.toHaveProperty('psychologist_id')
   expect(input).toMatchObject({ name: 'Muhammed Shafi', age: 21, phone: '9876543210', consent: true, consent_by: 'self' })
@@ -105,7 +106,7 @@ test('the admin must choose the psychologist, and it is sent with the client', a
   await user.selectOptions(screen.getByLabelText('Psychologist'), 'Dr. Anwar')
   await user.click(screen.getByRole('button', { name: 'Enrol client' }))
 
-  expect(await screen.findByText('Client file')).toBeInTheDocument()
+  expect(await screen.findByText('Day 1 session form')).toBeInTheDocument()
   expect(createClient).toHaveBeenCalledWith(expect.objectContaining({ psychologist_id: 3 }))
 })
 
@@ -122,7 +123,7 @@ test('the family tree is sent with the client, oldest sibling first', async () =
   await user.type(screen.getByLabelText('Sibling 1 name'), 'Hiba')
   await user.click(screen.getByRole('button', { name: 'Enrol client' }))
 
-  expect(await screen.findByText('Client file')).toBeInTheDocument()
+  expect(await screen.findByText('Day 1 session form')).toBeInTheDocument()
   expect(vi.mocked(createClient).mock.calls[0][0].family_tree).toEqual({
     father: { name: 'Abdul Kareem', age: 52, deceased: false },
     mother: null,
@@ -149,7 +150,7 @@ test('a married client\'s spouse and children are sent, the spouse starting with
   await user.type(screen.getByLabelText('Child 1 name'), 'Ameen')
   await user.click(screen.getByRole('button', { name: 'Enrol client' }))
 
-  expect(await screen.findByText('Client file')).toBeInTheDocument()
+  expect(await screen.findByText('Day 1 session form')).toBeInTheDocument()
   const tree = vi.mocked(createClient).mock.calls[0][0].family_tree!
   expect(tree.spouse).toEqual({ name: 'Shahana', age: null, gender: 'female', deceased: false })
   expect(tree.own_children).toEqual([{ name: 'Ameen', age: null, gender: null, deceased: false }])

@@ -16,7 +16,8 @@ const navItems: NavItem[] = [
   { to: '/assessments', label: 'Assessments', roles: ['admin', 'teacher'] },
   { to: '/training', label: 'Training', roles: ['admin', 'teacher'] },
   { to: '/activity', label: 'Activity', roles: ['admin'] },
-
+  { to: '/deleted', label: 'Deleted records', roles: ['admin'] },
+  { to: '/settings', label: 'Settings', roles: ['admin'] },
 ]
 
 /** Side menu on computers, bottom bar on phones. */
@@ -80,7 +81,7 @@ export default function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                'flex-auto px-1 py-4 text-center text-xs font-medium whitespace-nowrap',
+                'flex-1 py-4 text-center text-xs font-medium',
                 isActive ? 'text-foreground' : 'text-muted-foreground',
               )
             }

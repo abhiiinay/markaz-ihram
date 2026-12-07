@@ -114,7 +114,7 @@ export default function IdleTimeout() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center print:hidden">
       <div
         role="alertdialog"
         aria-modal="true"

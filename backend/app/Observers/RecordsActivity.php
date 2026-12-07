@@ -72,7 +72,13 @@ abstract class RecordsActivity
 
     public function deleted(Model $model): void
     {
-        ActivityLog::record($this->log, 'deleted', $model, properties: $this->extra($model, 'deleted', []));
+        $extra = $this->extra($model, 'deleted', []);
+        $req = request();
+        if ($req->isMethod('DELETE') && filled($req->input('reason'))) {
+            $extra['reason'] = trim((string) $req->input('reason'));
+        }
+
+        ActivityLog::record($this->log, 'deleted', $model, properties: $extra);
     }
 
     public function restored(Model $model): void

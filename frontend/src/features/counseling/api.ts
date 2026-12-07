@@ -103,3 +103,69 @@ export async function listPsychologists(): Promise<PsychologistRef[]> {
   })
   return data.data.map((user) => ({ id: user.id, name: user.name }))
 }
+
+// --- Sessions: Day 1 after enrolment, then each follow-up ---------------------
+
+export type CounselingSession = {
+  id: number
+  day_no: number
+  held_on: string
+  notes: string
+  next_followup_on: string | null
+  closes_case: boolean
+  written_by: PsychologistRef | null
+  /** Whether the logged-in user may still change it (the author for 7 days, the admin always). */
+  can_edit: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type SessionInput = {
+  held_on: string
+  notes: string
+  next_followup_on: string | null
+  closes_case: boolean
+}
+
+/** Newest first. */
+export async function listSessions(clientId: number): Promise<CounselingSession[]> {
+  const { data } = await api.get<{ data: CounselingSession[] }>(`/api/counseling/clients/${clientId}/sessions`)
+  return data.data
+}
+
+export async function createSession(clientId: number, input: SessionInput): Promise<CounselingSession> {
+  const { data } = await api.post<{ data: CounselingSession }>(`/api/counseling/clients/${clientId}/sessions`, input)
+  return data.data
+}
+
+export async function updateSession(id: number, input: SessionInput): Promise<CounselingSession> {
+  const { data } = await api.put<{ data: CounselingSession }>(`/api/counseling/sessions/${id}`, input)
+  return data.data
+}
+
+/** Active clients whose follow-up is overdue or within the next 7 days, soonest first. */
+export async function listUpcomingFollowups(): Promise<ClientSummary[]> {
+  const { data } = await api.get<{ data: ClientSummary[] }>('/api/counseling/followups/upcoming')
+  return data.data
+}
+
+export async function logClientPrint(id: number): Promise<void> {
+  await api.post(`/api/counseling/clients/${id}/printed`)
+}
+
+export async function setClientStatus(id: number, status: 'active' | 'closed', note?: string): Promise<Client> {
+  const { data } = await api.patch<{ data: Client }>(`/api/counseling/clients/${id}/status`, { status, note })
+  return data.data
+}
+
+export async function deleteClient(id: number, reason: string): Promise<void> {
+  await api.delete(`/api/counseling/clients/${id}`, { data: { reason } })
+}
+
+export async function rescheduleFollowup(
+  id: number,
+  input: { next_followup_on: string; reason?: string },
+): Promise<Client> {
+  const { data } = await api.patch<{ data: Client }>(`/api/counseling/clients/${id}/followup`, input)
+  return data.data
+}

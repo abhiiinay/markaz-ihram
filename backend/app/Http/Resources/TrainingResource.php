@@ -35,6 +35,8 @@ class TrainingResource extends JsonResource
             'status' => $this->status,
             'started_on' => $this->started_on?->toDateString(),
             'completed_at' => $this->completed_at?->toIso8601String(),
+            'discontinued_reason' => $this->discontinued_reason,
+            'discontinued_at' => $this->discontinued_at?->toIso8601String(),
             'assessment_id' => $this->assessment_id,
             'student' => new RemedialStudentResource($this->student),
             'teacher' => $this->teacher ? ['id' => $this->teacher->id, 'name' => $this->teacher->name] : null,

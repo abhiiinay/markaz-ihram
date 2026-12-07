@@ -1,0 +1,72 @@
+Counseling sessions and follow-ups
+==================================
+
+Made from the markaz-now.zip you sent on 7 Dec (11:52), so these are your
+latest files plus my changes. No hand edits: extract and replace.
+
+If you changed any of the files listed below AFTER making markaz-now.zip,
+tell me first, or those changes will be overwritten.
+
+
+1. Save your work (PowerShell, in C:\Projects\markaz-ihram)
+
+     git status
+     git add -A
+     git commit -m "before counseling sessions"
+
+
+2. Extract this zip into C:\Projects\markaz-ihram and choose "Replace".
+
+
+3. Backend (in the backend folder)
+
+     php artisan migrate         (adds the counseling_sessions table)
+     php artisan test            (193 tests, all should pass)
+
+
+4. Frontend (in the frontend folder)
+
+     npx tsc -b
+     npx vitest run              (114 tests, all should pass)
+
+
+5. Try it as a psychologist:
+   - Counseling > New client, fill in and save: the Day 1 form opens.
+   - Write the notes, press "In 1 week", Save Day 1.
+   - The client's file shows the session and "Add Day 2".
+   - The client list shows "Follow-ups due" at the top.
+
+
+6. Commit
+
+     git add -A
+     git commit -m "Counseling sessions: Day 1 after enrolment, follow-ups"
+
+
+Files in this zip
+-----------------
+  backend/app/Http/Controllers/CounselingSessionController.php
+  backend/app/Http/Requests/Concerns/ValidatesCounselingSession.php
+  backend/app/Http/Requests/StoreCounselingSessionRequest.php
+  backend/app/Http/Requests/UpdateCounselingSessionRequest.php
+  backend/app/Http/Resources/ActivityResource.php
+  backend/app/Http/Resources/CounselingSessionResource.php
+  backend/app/Models/CounselingClient.php
+  backend/app/Models/CounselingSession.php
+  backend/app/Observers/CounselingSessionActivityObserver.php
+  backend/app/Policies/CounselingSessionPolicy.php
+  backend/database/factories/CounselingSessionFactory.php
+  backend/database/migrations/2026_12_07_120000_create_counseling_sessions_table.php
+  backend/routes/api.php
+  backend/tests/Feature/CounselingSessionsTest.php
+  frontend/src/App.tsx
+  frontend/src/features/counseling/CounselingClientPage.tsx
+  frontend/src/features/counseling/CounselingFormPage.test.tsx
+  frontend/src/features/counseling/CounselingFormPage.tsx
+  frontend/src/features/counseling/CounselingListPage.tsx
+  frontend/src/features/counseling/SessionFormPage.test.tsx
+  frontend/src/features/counseling/SessionFormPage.tsx
+  frontend/src/features/counseling/Sessions.test.tsx
+  frontend/src/features/counseling/Sessions.tsx
+  frontend/src/features/counseling/api.ts
+  frontend/src/features/counseling/followups.ts

@@ -20,7 +20,7 @@ export function PaperPage({ label, children }: { page?: string; label: string; c
 export function Banner({ children, align = 'center' }: { children: ReactNode; align?: 'center' | 'start' }) {
   return (
     <div className={cn('flex', align === 'center' ? 'justify-center' : 'justify-start')}>
-      <h2 className="bg-foreground px-4 py-1.5 text-center text-lg leading-tight font-bold text-background sm:text-xl">
+      <h2 className="print-exact bg-foreground px-4 py-1.5 text-center text-lg leading-tight font-bold text-background sm:text-xl">
         {children}
       </h2>
     </div>
@@ -45,7 +45,7 @@ export function UnderlinedHeading({ children }: { children: ReactNode }) {
 export function CoverRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7rem_1fr] border-2 border-foreground/80 text-base sm:grid-cols-[9rem_1fr]">
-      <dt className="bg-foreground px-3 py-1 font-medium text-background">{label}</dt>
+      <dt className="print-exact bg-foreground px-3 py-1 font-medium text-background">{label}</dt>
       <dd className="min-w-0 px-3 py-1 break-words">{children}</dd>
     </div>
   )
@@ -92,7 +92,7 @@ export function BoxText({ value, minHeight = 'min-h-20' }: { value: string | nul
 export function DayHeading({ dayNo, date }: { dayNo: number; date: ReactNode }) {
   return (
     <div className="flex items-end justify-between gap-3 border-b-2 border-foreground/80">
-      <h3 className="bg-foreground px-3 py-0.5 text-base font-semibold text-background">Day {dayNo}</h3>
+      <h3 className="print-exact bg-foreground px-3 py-0.5 text-base font-semibold text-background">Day {dayNo}</h3>
       <div className="pb-0.5 text-sm font-medium">DATE: {date}</div>
     </div>
   )

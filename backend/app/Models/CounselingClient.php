@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -79,6 +80,29 @@ class CounselingClient extends Model
         return $this->belongsTo(User::class, 'psychologist_id');
     }
 
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(CounselingSession::class, 'client_id');
+    }
+
+    /**
+     * Keep the client's summary in step with its sessions: how many there are,
+     * the latest activity, the next follow-up, and whether the case is closed
+     * (the latest session decides; adding a session to a closed case reopens it).
+     */
+    public function syncFromSessions(): void
+    {
+        $latest = $this->sessions()->orderByDesc('day_no')->first();
+
+        $this->sessions_count = $this->sessions()->count();
+        $this->last_activity_on = $latest->held_on ?? $this->enrolled_on;
+        if ($latest) {
+            $this->status = $latest->closes_case ? CaseStatus::Closed : CaseStatus::Active;
+        }
+        $this->next_followup_on = $this->status === CaseStatus::Active ? $latest?->next_followup_on : null;
+        $this->save();
+    }
+
     /** The admin sees every client, a psychologist only their own, anyone else none. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
@@ -87,6 +111,30 @@ class CounselingClient extends Model
             Role::Psychologist => $query->where('psychologist_id', $user->id),
             default => $query->whereRaw('1 = 0'),
         };
+    }
+
+    /**
+     * @param  array{q?: ?string, status?: ?string, psychologist_id?: int|string|null}  $filters
+     */
+    public function scopeForList(Builder $query, User $user, array $filters): Builder
+    {
+        $status = $filters['status'] ?? CaseStatus::Active->value;
+
+        return $query
+            ->visibleTo($user)
+            ->with('psychologist:id,name')
+            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            ->when($user->role === Role::Admin && filled($filters['psychologist_id'] ?? null),
+                fn (Builder $q) => $q->where('psychologist_id', (int) $filters['psychologist_id']))
+            ->when(filled($filters['q'] ?? null), function (Builder $query) use ($filters) {
+                $term = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
+                $query->where(fn (Builder $q) => $q
+                    ->where('name', 'like', $term)
+                    ->orWhere('phone', 'like', $term)
+                    ->orWhere('file_no', 'like', $term));
+            })
+            ->orderByDesc('last_activity_on')
+            ->orderByDesc('id');
     }
 
     /**

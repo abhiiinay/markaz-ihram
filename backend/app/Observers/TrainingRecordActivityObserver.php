@@ -21,13 +21,22 @@ class TrainingRecordActivityObserver extends RecordsActivity
         $reg = $model->student->reg_no;
         $subject = $model->subject->label();
 
-        return ['reg_no' => $reg, 'summary' => match (true) {
+        $extra = ['reg_no' => $reg, 'summary' => match (true) {
             $event === 'created' => "Started {$subject} training for {$reg}",
             $event === 'deleted' => "Deleted the {$subject} training of {$reg}",
             $event === 'restored' => "Restored the {$subject} training of {$reg}",
-            in_array('status', $changed, true) => ($model->status === TrainingStatus::Completed ? 'Completed' : 'Reopened')
-                ." the {$subject} training of {$reg}",
+            in_array('status', $changed, true) => match ($model->status) {
+                TrainingStatus::Completed => "Completed the {$subject} training of {$reg}",
+                TrainingStatus::Discontinued => "Discontinued the {$subject} training of {$reg}",
+                default => "Reopened the {$subject} training of {$reg}",
+            },
             default => "Edited the {$subject} training of {$reg}",
         }];
+
+        if ($event === 'updated' && $model->status === TrainingStatus::Discontinued && in_array('status', $changed, true)) {
+            $extra['reason'] = $model->discontinued_reason;
+        }
+
+        return $extra;
     }
 }

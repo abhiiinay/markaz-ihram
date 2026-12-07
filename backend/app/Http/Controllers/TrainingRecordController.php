@@ -29,12 +29,7 @@ class TrainingRecordController extends Controller
     public function queue(Request $request)
     {
         $items = RemedialAssessmentResult::query()
-            ->where('needs_remedial', true)
-            ->whereHas('assessment', fn ($q) => $q->visibleTo($request->user()))
-            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))
-                ->from('training_records')
-                ->whereColumn('training_records.assessment_id', 'remedial_assessment_results.assessment_id')
-                ->whereColumn('training_records.subject', 'remedial_assessment_results.subject'))
+            ->awaitingTraining($request->user())
             ->with('assessment.student.teacher:id,name')
             ->limit(300)
             ->get()
@@ -61,34 +56,16 @@ class TrainingRecordController extends Controller
 
     public function index(Request $request)
     {
-        $request->validate([
+        $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::in(['in_progress', 'completed', 'all'])],
+            'status' => ['nullable', Rule::in(['in_progress', 'completed', 'discontinued', 'all'])],
             'subject' => ['nullable', Rule::enum(RemedialSubject::class)],
             'teacher_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
-        $user = $request->user();
-        $status = $request->input('status', TrainingStatus::InProgress->value);
-
         $records = TrainingRecord::query()
-            ->visibleTo($user)
-            ->with(['student:id,reg_no,name,gender,age', 'teacher:id,name'])
-            ->withCount('days')
-            ->withMax('days as last_entry_on', 'entry_date')
-            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
-            ->when($request->filled('subject'), fn ($q) => $q->where('subject', $request->input('subject')))
-            ->when($user->role === Role::Admin && $request->filled('teacher_id'),
-                fn ($q) => $q->where('teacher_id', $request->integer('teacher_id')))
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $term = '%'.addcslashes($request->input('q'), '%_\\').'%';
-                $query->whereHas('student', fn ($s) => $s->where(fn ($q) => $q
-                    ->where('name', 'like', $term)
-                    ->orWhere('reg_no', 'like', $term)));
-            })
-            ->orderByDesc('started_on')
-            ->orderByDesc('id')
+            ->forList($request->user(), $filters)
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
@@ -184,13 +161,34 @@ class TrainingRecordController extends Controller
 
     public function reopen(Request $request, TrainingRecord $training)
     {
-        if (! $training->isCompleted()) {
+        if (! $training->isLocked()) {
             throw ValidationException::withMessages(['status' => 'This training is already in progress.']);
         }
 
         $training->forceFill([
             'status' => TrainingStatus::InProgress,
             'completed_at' => null,
+            'discontinued_at' => null,
+            'discontinued_reason' => null,
+            'updated_by' => $request->user()->id,
+        ])->save();
+
+        return new TrainingResource($this->loaded($training));
+    }
+
+    public function updateStatus(Request $request, TrainingRecord $training)
+    {
+        $this->refuseWhenCompleted($training);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in([TrainingStatus::Discontinued->value])],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $training->forceFill([
+            'status' => TrainingStatus::Discontinued,
+            'discontinued_reason' => trim($data['reason']),
+            'discontinued_at' => now(),
             'updated_by' => $request->user()->id,
         ])->save();
 
@@ -199,8 +197,11 @@ class TrainingRecordController extends Controller
 
     private function refuseWhenCompleted(TrainingRecord $training): void
     {
-        if ($training->isCompleted()) {
-            throw ValidationException::withMessages(['status' => 'This training is completed. The admin can reopen it to make changes.']);
+        if ($training->isLocked()) {
+            $message = $training->status === TrainingStatus::Discontinued
+                ? 'This training is discontinued. The admin can reopen it to make changes.'
+                : 'This training is completed. The admin can reopen it to make changes.';
+            throw ValidationException::withMessages(['status' => $message]);
         }
     }
 

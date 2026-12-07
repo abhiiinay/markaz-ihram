@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -29,5 +30,11 @@ class AppServiceProvider extends ServiceProvider
             return rtrim(config('portal.frontend_url'), '/')
                 .'/reset-password?token='.$token.'&email='.urlencode($user->email);
         });
+
+        try {
+            config(['session.lifetime' => Settings::get('session_timeout_minutes')]);
+        } catch (\Throwable) {
+            // Fresh install or running migrations before the settings table exists.
+        }
     }
 }

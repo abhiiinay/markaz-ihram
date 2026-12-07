@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use App\Observers\RemedialAssessmentActivityObserver;
 use Database\Factories\RemedialAssessmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -58,5 +59,26 @@ class RemedialAssessment extends Model
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $query->whereHas('student', fn (Builder $student) => $student->visibleTo($user));
+    }
+
+    /**
+     * @param  array{q?: ?string, teacher_id?: int|string|null}  $filters
+     */
+    public function scopeForList(Builder $query, User $user, array $filters): Builder
+    {
+        return $query
+            ->visibleTo($user)
+            ->with(['student.teacher:id,name', 'results', 'trainingRecords:id,assessment_id,subject,status'])
+            ->when($user->role === Role::Admin && filled($filters['teacher_id'] ?? null),
+                fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->where('teacher_id', (int) $filters['teacher_id'])))
+            ->when(filled($filters['q'] ?? null), function (Builder $query) use ($filters) {
+                $term = '%'.addcslashes((string) $filters['q'], '%_\\').'%';
+                $query->whereHas('student', fn (Builder $s) => $s->where(fn (Builder $q) => $q
+                    ->where('name', 'like', $term)
+                    ->orWhere('phone', 'like', $term)
+                    ->orWhere('reg_no', 'like', $term)));
+            })
+            ->orderByDesc('assessed_on')
+            ->orderByDesc('id');
     }
 }

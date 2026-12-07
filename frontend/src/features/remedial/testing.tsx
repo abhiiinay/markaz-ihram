@@ -71,6 +71,8 @@ export const training = {
   status: 'in_progress',
   started_on: '2026-12-05',
   completed_at: null,
+  discontinued_reason: null,
+  discontinued_at: null,
   assessment_id: 11,
   student,
   teacher: { id: 7, name: 'Ustad Anwar' },

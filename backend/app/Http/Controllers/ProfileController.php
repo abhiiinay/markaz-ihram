@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,9 +44,15 @@ class ProfileController extends Controller
         return response()->json(['message' => 'Your password has been changed. Other devices have been signed out.']);
     }
 
-    /** How long the app may sit idle before it logs the user out (SESSION_LIFETIME in .env). */
+    /** How long the app may sit idle before it logs the user out. */
     public function session(): JsonResponse
     {
-        return response()->json(['timeout_minutes' => (int) config('session.lifetime')]);
+        try {
+            $minutes = (int) Settings::get('session_timeout_minutes');
+        } catch (\Throwable) {
+            $minutes = (int) config('session.lifetime');
+        }
+
+        return response()->json(['timeout_minutes' => $minutes]);
     }
 }

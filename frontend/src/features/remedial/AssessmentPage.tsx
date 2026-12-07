@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Dialog } from '@base-ui/react/dialog'
 import { getErrorMessage } from '@/lib/api'
+import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
 import { genderLabels } from '@/features/counseling/options'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { selectClass } from '@/components/FormField'
+import ReasonDialog from '@/components/ReasonDialog'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { getAssessment, startTraining } from './api'
+import { assignStudent, deleteStudent, getAssessment, listTeachers, startTraining } from './api'
 import { Answer, Row, Section, TrainingStatusPill } from './components'
 import { isLanguage, subjectLabels, subjects, type Subject } from './options'
 
@@ -24,10 +29,39 @@ export default function AssessmentPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const notice = (location.state as { notice?: string } | null)?.notice
+  const me = useMe()
+  const isAdmin = me.data?.role === 'admin'
+  const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null)
   const [error, setError] = useState<string | null>(null)
+  const [reassignOpen, setReassignOpen] = useState(false)
+  const [teacherId, setTeacherId] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   const query = useQuery({ queryKey: ['remedial', 'assessment', id], queryFn: () => getAssessment(id) })
+  const teachers = useQuery({ queryKey: ['remedial', 'teachers'], queryFn: listTeachers, enabled: isAdmin })
+
+  const reassign = useMutation({
+    mutationFn: ({ studentId, nextTeacherId }: { studentId: number; nextTeacherId: number }) =>
+      assignStudent(studentId, nextTeacherId),
+    onSuccess: async (student) => {
+      await queryClient.invalidateQueries({ queryKey: ['remedial'] })
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      setReassignOpen(false)
+      setError(null)
+      setNotice(`Reassigned ${student.name} to ${student.teacher?.name ?? 'teacher'}.`)
+    },
+    onError: (e) => setError(getErrorMessage(e)),
+  })
+
+  const remove = useMutation({
+    mutationFn: ({ studentId, reason }: { studentId: number; reason: string }) => deleteStudent(studentId, reason),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['remedial'] })
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      navigate('/assessments', { state: { notice: 'Student deleted.' } })
+    },
+    onError: (e) => setError(getErrorMessage(e)),
+  })
 
   const start = useMutation({
     mutationFn: (subject: Subject) => startTraining(id, subject),
@@ -71,6 +105,24 @@ export default function AssessmentPage() {
           <Link to={`/assessments/new?student=${s.id}`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
             Assess again
           </Link>
+          {isAdmin && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => {
+                  setTeacherId('')
+                  setReassignOpen(true)
+                }}
+              >
+                Reassign
+              </Button>
+              <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
+                Delete
+              </Button>
+            </>
+          )}
         </div>
       </section>
 
@@ -146,6 +198,66 @@ export default function AssessmentPage() {
         <Answer label="Impression" value={a.impression} />
         <Answer label="Language for remedial" value={a.language_for_remedial} />
       </Section>
+
+      <Dialog.Root open={reassignOpen} onOpenChange={(next) => !next && setReassignOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] animate-in fade-in-0" />
+          <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <Dialog.Popup className="w-full max-w-sm space-y-4 rounded-xl border bg-background p-5 shadow-xl outline-none animate-in fade-in-0 zoom-in-95">
+              <div className="space-y-1">
+                <Dialog.Title className="text-lg font-semibold">Reassign {s.name}</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Moves this student and any in-progress training to another teacher. Completed training keeps its teacher.
+                </Dialog.Description>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (teacherId) reassign.mutate({ studentId: s.id, nextTeacherId: Number(teacherId) })
+                }}
+                className="space-y-4"
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="reassign-teacher">Teacher</Label>
+                  <select
+                    id="reassign-teacher"
+                    aria-label="New teacher"
+                    className={selectClass}
+                    value={teacherId}
+                    onChange={(e) => setTeacherId(e.target.value)}
+                  >
+                    <option value="">Choose a teacher…</option>
+                    {teachers.data?.map((t) => (
+                      <option key={t.id} value={String(t.id)} disabled={t.id === s.teacher?.id}>
+                        {t.name}
+                        {t.id === s.teacher?.id ? ' (current)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Dialog.Close render={<Button type="button" variant="outline" size="lg" />}>Cancel</Dialog.Close>
+                  <Button type="submit" size="lg" disabled={!teacherId || reassign.isPending}>
+                    {reassign.isPending ? 'Saving…' : 'Save'}
+                  </Button>
+                </div>
+              </form>
+            </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <ReasonDialog
+        open={deleting}
+        title={`Delete ${s.reg_no}?`}
+        description="This student, their assessments and their training records will be hidden from all lists and can be restored from Deleted records."
+        confirmLabel="Delete"
+        destructive
+        pending={remove.isPending}
+        error={remove.isError ? getErrorMessage(remove.error) : null}
+        onConfirm={(reason) => remove.mutate({ studentId: s.id, reason })}
+        onClose={() => setDeleting(false)}
+      />
     </div>
   )
 }
