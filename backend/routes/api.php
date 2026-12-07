@@ -3,8 +3,14 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CounselingClientController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\RemedialAssessmentController;
+use App\Http\Controllers\TrainingDayController;
+use App\Http\Controllers\TrainingRecordController;
+use App\Http\Controllers\TrainingSignatureController;
 use App\Http\Controllers\StaffController;
 use App\Models\CounselingClient;
+use App\Models\RemedialAssessment;
+use App\Models\TrainingRecord;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ActivityController;
@@ -46,4 +52,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/counseling/clients', [CounselingClientController::class, 'store'])->can('create', CounselingClient::class);
     Route::get('/counseling/clients/{client}', [CounselingClientController::class, 'show'])->can('view', 'client');
     Route::put('/counseling/clients/{client}', [CounselingClientController::class, 'update'])->can('update', 'client');
+
+    // Remedial: assessments, then training records for the subjects marked "needs remedial".
+    // The admin sees everything, a teacher their own students (see the Remedial* and Training* policies).
+    Route::get('/remedial/students/{student}', [RemedialAssessmentController::class, 'student'])->can('view', 'student');
+    Route::get('/remedial/assessments', [RemedialAssessmentController::class, 'index'])->can('viewAny', RemedialAssessment::class);
+    Route::post('/remedial/assessments', [RemedialAssessmentController::class, 'store'])->can('create', RemedialAssessment::class);
+    Route::get('/remedial/assessments/{assessment}', [RemedialAssessmentController::class, 'show'])->can('view', 'assessment');
+    Route::put('/remedial/assessments/{assessment}', [RemedialAssessmentController::class, 'update'])->can('update', 'assessment');
+
+    // Before /remedial/training/{training}, so "queue" is not read as a record ID.
+    Route::get('/remedial/training/queue', [TrainingRecordController::class, 'queue'])->can('viewAny', TrainingRecord::class);
+    Route::get('/remedial/training', [TrainingRecordController::class, 'index'])->can('viewAny', TrainingRecord::class);
+    Route::post('/remedial/training', [TrainingRecordController::class, 'store'])->can('create', TrainingRecord::class);
+    Route::get('/remedial/training/{training}', [TrainingRecordController::class, 'show'])->can('view', 'training');
+    Route::put('/remedial/training/{training}', [TrainingRecordController::class, 'update'])->can('update', 'training');
+    Route::post('/remedial/training/{training}/complete', [TrainingRecordController::class, 'complete'])->can('update', 'training');
+    Route::post('/remedial/training/{training}/reopen', [TrainingRecordController::class, 'reopen'])->can('reopen', 'training');
+    Route::post('/remedial/training/{training}/days', [TrainingDayController::class, 'store'])->can('update', 'training');
+    Route::put('/remedial/training/{training}/days/{day}', [TrainingDayController::class, 'update'])->whereNumber('day')->can('update', 'training');
+    Route::get('/remedial/training/{training}/signatures/{slot}', [TrainingSignatureController::class, 'show'])->can('view', 'training');
+    Route::post('/remedial/training/{training}/signatures/{slot}', [TrainingSignatureController::class, 'store'])->can('update', 'training');
+    Route::delete('/remedial/training/{training}/signatures/{slot}', [TrainingSignatureController::class, 'destroy'])->can('update', 'training');
 });

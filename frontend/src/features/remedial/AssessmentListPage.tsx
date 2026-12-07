@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { getErrorMessage } from '@/lib/api'
+import { useMe } from '@/lib/auth'
+import { formatDate } from '@/lib/dates'
+import { genderLabels } from '@/features/counseling/options'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { selectClass } from '@/components/FormField'
+import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+import { listAssessments, listTeachers, type AssessmentFilters } from './api'
+import { SubjectPill } from './components'
+
+/** The assessments: a teacher's own students', or everyone's for the admin. */
+export default function AssessmentListPage() {
+  const location = useLocation()
+  const notice = (location.state as { notice?: string } | null)?.notice
+  const me = useMe()
+  const isAdmin = me.data?.role === 'admin'
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<AssessmentFilters>({ q: '', teacher_id: '', page: 1 })
+
+  // Search as you type, after a short pause.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilters((current) => (current.q === search.trim() ? current : { ...current, q: search.trim(), page: 1 }))
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const assessments = useQuery({
+    queryKey: ['remedial', 'assessments', filters],
+    queryFn: () => listAssessments(filters),
+    placeholderData: keepPreviousData,
+  })
+  const teachers = useQuery({ queryKey: ['remedial', 'teachers'], queryFn: listTeachers, enabled: isAdmin })
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Assessments</h1>
+          <p className="text-sm text-muted-foreground">
+            The first step: find out which subjects a student needs remedial in.
+          </p>
+        </div>
+        <Link to="/assessments/new" className={buttonVariants({ size: 'lg' })}>
+          New assessment
+        </Link>
+      </div>
+
+      {notice && <SuccessNotice>{notice}</SuccessNotice>}
+
+      <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto]' : undefined}>
+        <Input
+          type="search"
+          placeholder="Search name, phone or Reg. No"
+          aria-label="Search assessments"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {isAdmin && (
+          <select
+            aria-label="Teacher"
+            className={selectClass}
+            value={filters.teacher_id}
+            onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
+          >
+            <option value="">All teachers</option>
+            {teachers.data?.map((t) => (
+              <option key={t.id} value={String(t.id)}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {assessments.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : assessments.isError ? (
+        <ErrorNotice>{getErrorMessage(assessments.error)}</ErrorNotice>
+      ) : (
+        <>
+          {assessments.data.data.length === 0 ? (
+            <p className="rounded-lg border p-6 text-center text-muted-foreground">
+              {filters.q || filters.teacher_id
+                ? 'No assessments match these filters.'
+                : 'No assessments yet. Use New assessment to record the first one.'}
+            </p>
+          ) : (
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {assessments.data.data.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to={`/assessments/${a.id}`}
+                    className="flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <div>
+                      <p className="font-semibold">{a.student.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {a.student.reg_no} · {genderLabels[a.student.gender]}, {a.student.age}
+                      </p>
+                    </div>
+                    <p className="text-sm">
+                      <span className="text-muted-foreground">Interview </span>
+                      {formatDate(a.assessed_on)}
+                      {isAdmin && a.teacher && <span className="text-muted-foreground"> · {a.teacher.name}</span>}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {a.remedial.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">No remedial needed</span>
+                      ) : (
+                        <>
+                          <span className="text-xs text-muted-foreground">Needs remedial:</span>
+                          {a.remedial.map((r) => (
+                            <SubjectPill key={r.subject} subject={r.subject} tone={r.training_id ? 'default' : 'attention'} />
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span>
+              {assessments.data.meta.total === 0
+                ? 'No assessments'
+                : `${assessments.data.meta.from}–${assessments.data.meta.to} of ${assessments.data.meta.total}`}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={filters.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}>
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={filters.page >= assessments.data.meta.last_page}
+                onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

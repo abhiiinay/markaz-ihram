@@ -3,6 +3,11 @@
 namespace App\Http\Resources;
 
 use App\Models\CounselingClient;
+use App\Models\RemedialAssessment;
+use App\Models\RemedialStudent;
+use App\Models\TrainingDay;
+use App\Models\TrainingRecord;
+use App\Models\TrainingSignature;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -32,6 +37,9 @@ class ActivityResource extends JsonResource
         'informant_report' => "Informant's report", 'diagnostic_formulation' => 'Diagnostic formulation',
         'therapeutic_plan' => 'Therapeutic plan', 'referred_to' => 'Referred to',
         'consent_by' => 'Consent given by', 'consent_name' => 'Consent name',
+        'reg_no' => 'Reg. No', 'teacher_id' => 'Teacher', 'assessed_on' => 'Date of interview',
+        'started_on' => 'Date of admission', 'subject' => 'Subject', 'day_no' => 'Day',
+        'entry_date' => 'Date', 'slot' => 'Signature', 'signer_name' => 'Signed by',
     ];
 
     private const ROLES = ['admin' => 'Admin', 'psychologist' => 'Counseling psychologist', 'teacher' => 'Remedial teacher'];
@@ -62,6 +70,11 @@ class ActivityResource extends JsonResource
         $staff = $this->subject instanceof User ? $this->subject->name : 'a staff account';
         $file = $this->getProperty('file_no') ?? ($this->subject instanceof CounselingClient ? $this->subject->file_no : 'a client');
         $changed = $this->getProperty('changed', []);
+
+        // Remedial lines carry a ready-made sentence, written when the change was saved.
+        if ($this->log_name === 'remedial' && ($text = $this->getProperty('summary'))) {
+            return $text;
+        }
 
         return match ("{$this->log_name}.{$this->event}") {
             'auth.login' => 'Logged in',
@@ -100,7 +113,7 @@ class ActivityResource extends JsonResource
         $namesOnly = [];
 
         foreach ($this->getProperty('changed', []) as $field) {
-            if ($field === 'psychologist_id') {
+            if (in_array($field, ['psychologist_id', 'teacher_id'], true)) {
                 continue; // said in the summary, with names
             }
             if (array_key_exists($field, $new)) {
@@ -128,6 +141,10 @@ class ActivityResource extends JsonResource
         return match (true) {
             $this->subject instanceof User => ['type' => 'staff', 'id' => $this->subject->id, 'label' => $this->subject->name],
             $this->subject instanceof CounselingClient => ['type' => 'counseling', 'id' => $this->subject->id, 'label' => $this->subject->file_no],
+            $this->subject instanceof RemedialAssessment => ['type' => 'assessment', 'id' => $this->subject->id, 'label' => $this->getProperty('reg_no', 'assessment')],
+            $this->subject instanceof TrainingRecord => ['type' => 'training', 'id' => $this->subject->id, 'label' => $this->getProperty('reg_no', 'training')],
+            $this->subject instanceof TrainingDay, $this->subject instanceof TrainingSignature => ['type' => 'training', 'id' => $this->subject->training_record_id, 'label' => $this->getProperty('reg_no', 'training')],
+            $this->subject instanceof RemedialStudent => null,
             default => null,
         };
     }

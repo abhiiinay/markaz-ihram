@@ -13,7 +13,7 @@ use Spatie\Activitylog\Models\Activity as SpatieActivity;
 class Activity extends SpatieActivity
 {
     /** What the admin's filter calls each group of lines. */
-    public const KINDS = ['logins', 'failed_logins', 'staff', 'counseling'];
+    public const KINDS = ['logins', 'failed_logins', 'staff', 'counseling', 'remedial'];
 
     protected static function booted(): void
     {
@@ -31,6 +31,7 @@ class Activity extends SpatieActivity
                 ->where('log_name', 'staff')
                 ->orWhere(fn (Builder $q) => $q->where('log_name', 'auth')->whereIn('event', ['password_changed', 'reset_link_sent']))),
             'counseling' => $query->where('log_name', 'counseling'),
+            'remedial' => $query->where('log_name', 'remedial'),
             default => null,
         };
     }

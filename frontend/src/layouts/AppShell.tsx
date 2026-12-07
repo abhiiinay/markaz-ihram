@@ -13,7 +13,8 @@ const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', roles: ['admin', 'psychologist', 'teacher'], end: true },
   { to: '/staff', label: 'Staff', roles: ['admin'] },
   { to: '/counseling', label: 'Counseling', roles: ['admin', 'psychologist'] },
-  { to: '/remedial', label: 'Remedial', roles: ['admin', 'teacher'] },
+  { to: '/assessments', label: 'Assessments', roles: ['admin', 'teacher'] },
+  { to: '/training', label: 'Training', roles: ['admin', 'teacher'] },
   { to: '/activity', label: 'Activity', roles: ['admin'] },
 
 ]

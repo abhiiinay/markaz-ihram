@@ -1,0 +1,244 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getErrorMessage } from '@/lib/api'
+import { useMe } from '@/lib/auth'
+import { formatDate } from '@/lib/dates'
+import { genderLabels } from '@/features/counseling/options'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { selectClass } from '@/components/FormField'
+import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+import { getQueue, listTeachers, listTraining, startTraining, type QueueItem, type TrainingFilters } from './api'
+import { SubjectPill, TrainingStatusPill } from './components'
+import { subjectLabels, subjects, trainingStatusLabels, type TrainingStatus } from './options'
+
+const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'completed', 'all']
+
+/**
+ * Training: first the students waiting to start (subjects an assessment marked
+ * "needs remedial"), then the training records, in progress or completed.
+ */
+export default function TrainingListPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const notice = (location.state as { notice?: string } | null)?.notice
+  const me = useMe()
+  const isAdmin = me.data?.role === 'admin'
+  const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<TrainingFilters>({ q: '', status: 'in_progress', subject: '', teacher_id: '', page: 1 })
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setFilters((current) => (current.q === search.trim() ? current : { ...current, q: search.trim(), page: 1 }))
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const queue = useQuery({ queryKey: ['remedial', 'queue'], queryFn: getQueue })
+  const records = useQuery({
+    queryKey: ['remedial', 'training', filters],
+    queryFn: () => listTraining(filters),
+    placeholderData: keepPreviousData,
+  })
+  const teachers = useQuery({ queryKey: ['remedial', 'teachers'], queryFn: listTeachers, enabled: isAdmin })
+
+  const start = useMutation({
+    mutationFn: (item: QueueItem) => startTraining(item.assessment_id, item.subject),
+    onSuccess: async (training) => {
+      await queryClient.invalidateQueries({ queryKey: ['remedial'] })
+      navigate(`/training/${training.id}`, {
+        state: { notice: `${subjectLabels[training.subject]} training started for ${training.student.name}.` },
+      })
+    },
+    onError: (e) => setError(getErrorMessage(e)),
+  })
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Training</h1>
+        <p className="text-sm text-muted-foreground">
+          Students an assessment marked as needing remedial wait here until their training is started.
+        </p>
+      </div>
+
+      {notice && <SuccessNotice>{notice}</SuccessNotice>}
+      {error && <ErrorNotice>{error}</ErrorNotice>}
+
+      <section className="space-y-3" aria-label="Waiting to start">
+        <h2 className="flex items-center gap-2 font-semibold">
+          Waiting to start
+          {queue.data && queue.data.length > 0 && (
+            <span className="rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{queue.data.length}</span>
+          )}
+        </h2>
+        {queue.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : queue.isError ? (
+          <ErrorNotice>{getErrorMessage(queue.error)}</ErrorNotice>
+        ) : queue.data.length === 0 ? (
+          <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+            Nobody is waiting. Students appear here when an assessment ticks "Needs remedial" for a subject.
+          </p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {queue.data.map((item) => (
+              <li key={`${item.assessment_id}-${item.subject}`} className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
+                <div>
+                  <Link to={`/assessments/${item.assessment_id}`} className="font-semibold hover:underline">
+                    {item.student.name}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">
+                    {item.student.reg_no} · {genderLabels[item.student.gender]}, {item.student.age}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Assessed {formatDate(item.assessed_on)}
+                    {isAdmin && item.teacher && ` · ${item.teacher.name}`}
+                  </p>
+                </div>
+                <div className="mt-auto flex items-center justify-between gap-2">
+                  <SubjectPill subject={item.subject} tone="attention" />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={start.isPending}
+                    onClick={() => {
+                      setError(null)
+                      start.mutate(item)
+                    }}
+                  >
+                    Start training
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3" aria-label="Training records">
+        <h2 className="font-semibold">Training records</h2>
+
+        <div className="flex flex-wrap gap-2">
+          {statuses.map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={filters.status === status}
+              onClick={() => setFilters((f) => ({ ...f, status, page: 1 }))}
+              className={cn(
+                'min-h-9 rounded-full border px-3 text-sm font-medium',
+                filters.status === status ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted',
+              )}
+            >
+              {status === 'all' ? 'All' : trainingStatusLabels[status]}
+            </button>
+          ))}
+        </div>
+
+        <div className={isAdmin ? 'grid gap-2 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2 sm:grid-cols-[1fr_auto]'}>
+          <Input
+            type="search"
+            placeholder="Search name or Reg. No"
+            aria-label="Search training"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            aria-label="Subject"
+            className={selectClass}
+            value={filters.subject}
+            onChange={(e) => setFilters((f) => ({ ...f, subject: e.target.value as TrainingFilters['subject'], page: 1 }))}
+          >
+            <option value="">All subjects</option>
+            {subjects.map((subject) => (
+              <option key={subject} value={subject}>
+                {subjectLabels[subject]}
+              </option>
+            ))}
+          </select>
+          {isAdmin && (
+            <select
+              aria-label="Teacher"
+              className={selectClass}
+              value={filters.teacher_id}
+              onChange={(e) => setFilters((f) => ({ ...f, teacher_id: e.target.value, page: 1 }))}
+            >
+              <option value="">All teachers</option>
+              {teachers.data?.map((t) => (
+                <option key={t.id} value={String(t.id)}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {records.isPending ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : records.isError ? (
+          <ErrorNotice>{getErrorMessage(records.error)}</ErrorNotice>
+        ) : (
+          <>
+            {records.data.data.length === 0 ? (
+              <p className="rounded-lg border p-6 text-center text-muted-foreground">No training records here yet.</p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {records.data.data.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      to={`/training/${t.id}`}
+                      className="flex h-full flex-col gap-3 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{t.student.name}</p>
+                          <p className="text-sm text-muted-foreground">{t.student.reg_no}</p>
+                        </div>
+                        <TrainingStatusPill status={t.status} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SubjectPill subject={t.subject} />
+                        <span className="text-sm text-muted-foreground">
+                          {t.days_count === 0 ? 'No diary days yet' : `${t.days_count} diary ${t.days_count === 1 ? 'day' : 'days'}`}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Started {formatDate(t.started_on)}
+                        {t.last_entry_on && ` · Last entry ${formatDate(t.last_entry_on)}`}
+                        {isAdmin && t.teacher && ` · ${t.teacher.name}`}
+                      </p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+              <span>
+                {records.data.meta.total === 0 ? 'No records' : `${records.data.meta.from}–${records.data.meta.to} of ${records.data.meta.total}`}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={filters.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}>
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={filters.page >= records.data.meta.last_page}
+                  onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}

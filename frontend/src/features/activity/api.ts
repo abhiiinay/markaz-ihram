@@ -1,6 +1,6 @@
 import { api, type Paginated } from '@/lib/api'
 
-export type ActivityKind = 'logins' | 'failed_logins' | 'staff' | 'counseling'
+export type ActivityKind = 'logins' | 'failed_logins' | 'staff' | 'counseling' | 'remedial'
 
 export type ActivityLine = {
   id: number
@@ -10,7 +10,7 @@ export type ActivityLine = {
   who: { id: number; name: string } | null
   summary: string
   details: string[]
-  record: { type: 'staff' | 'counseling'; id: number; label: string } | null
+  record: { type: 'staff' | 'counseling' | 'assessment' | 'training'; id: number; label: string } | null
   ip: string | null
 }
 

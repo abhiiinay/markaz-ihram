@@ -6,7 +6,6 @@ import LoginPage from '@/pages/LoginPage'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
 import ResetPasswordPage from '@/pages/ResetPasswordPage'
 import AdminHomePage from '@/pages/AdminHomePage'
-import ComingSoonPage from '@/pages/ComingSoonPage'
 import StaffListPage from '@/features/staff/StaffListPage'
 import StaffFormPage from '@/features/staff/StaffFormPage'
 import StaffDetailPage from '@/features/staff/StaffDetailPage'
@@ -15,6 +14,11 @@ import CounselingListPage from '@/features/counseling/CounselingListPage'
 import CounselingFormPage from '@/features/counseling/CounselingFormPage'
 import CounselingClientPage from '@/features/counseling/CounselingClientPage'
 import ProfilePage from '@/features/profile/ProfilePage'
+import AssessmentListPage from '@/features/remedial/AssessmentListPage'
+import AssessmentFormPage from '@/features/remedial/AssessmentFormPage'
+import AssessmentPage from '@/features/remedial/AssessmentPage'
+import TrainingListPage from '@/features/remedial/TrainingListPage'
+import TrainingPage from '@/features/remedial/TrainingPage'
 import ActivityPage from '@/features/activity/ActivityPage'
 
 
@@ -52,7 +56,12 @@ export default function App() {
             <Route path="/counseling/:id/edit" element={<CounselingFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
-            <Route path="/remedial" element={<ComingSoonPage title="Remedial" />} />
+            <Route path="/assessments" element={<AssessmentListPage />} />
+            <Route path="/assessments/new" element={<AssessmentFormPage />} />
+            <Route path="/assessments/:id" element={<AssessmentPage />} />
+            <Route path="/assessments/:id/edit" element={<AssessmentFormPage />} />
+            <Route path="/training" element={<TrainingListPage />} />
+            <Route path="/training/:id" element={<TrainingPage />} />
           </Route>
         </Route>
       </Route>

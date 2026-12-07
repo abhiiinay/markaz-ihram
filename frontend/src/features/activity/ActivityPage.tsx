@@ -15,9 +15,10 @@ const kinds: { value: ActivityKind | ''; label: string }[] = [
   { value: 'failed_logins', label: 'Failed logins' },
   { value: 'staff', label: 'Staff accounts' },
   { value: 'counseling', label: 'Counseling' },
+  { value: 'remedial', label: 'Remedial' },
 ]
 
-const recordLinks = { staff: '/staff', counseling: '/counseling' } as const
+const recordLinks = { staff: '/staff', counseling: '/counseling', assessment: '/assessments', training: '/training' } as const
 
 function Record({ line }: { line: ActivityLine }) {
   if (!line.record) return null
@@ -46,7 +47,7 @@ export default function ActivityPage() {
       <div>
         <h1 className="text-2xl font-semibold">Activity log</h1>
         <p className="text-sm text-muted-foreground">
-          Logins, failed logins, staff changes and counseling records, newest first. Nobody can edit or delete it.
+          Logins, failed logins, staff changes, counseling and remedial records, newest first. Nobody can edit or delete it.
         </p>
       </div>
 
