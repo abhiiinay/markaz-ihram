@@ -67,8 +67,8 @@ function IndiaClock() {
   }, [])
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-      <Clock className="size-3.5 text-foreground/70" aria-hidden="true" />
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-accent-foreground">
+      <Clock className="size-3.5 text-primary" aria-hidden="true" />
       {istFormatter.format(now)} IST
     </span>
   )
@@ -128,7 +128,7 @@ function GlobalSearch({ role }: { role: Role }) {
   const showDropdown = open && debounced.length >= 2
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-md">
+    <div ref={containerRef} className="relative w-full max-w-lg">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
@@ -144,7 +144,7 @@ function GlobalSearch({ role }: { role: Role }) {
             setText(e.target.value)
             setOpen(true)
           }}
-          className="h-9 w-full rounded-full border bg-muted/40 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring"
+          className="h-11 w-full rounded-xl border bg-muted/40 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:bg-background focus:ring-2 focus:ring-ring"
         />
       </div>
 
@@ -245,7 +245,7 @@ function NotificationBell() {
         type="button"
         aria-label="Notifications"
         onClick={() => setOpen((prev) => !prev)}
-        className="relative inline-flex size-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="relative inline-flex size-11 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Bell className="size-4" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -398,7 +398,7 @@ export default function AppShell() {
             Log out
           </Button>
         </header>
-        <header className="hidden items-center justify-between gap-4 border-b bg-card px-8 py-2.5 md:flex">
+        <header className="hidden items-center justify-between gap-4 border-b bg-card px-8 py-3 md:flex">
           <GlobalSearch role={user.role} />
           <div className="flex items-center gap-3">
             <IndiaClock />

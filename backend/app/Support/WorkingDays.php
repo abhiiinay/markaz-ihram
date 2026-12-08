@@ -43,6 +43,19 @@ class WorkingDays
         return $count;
     }
 
+    /**
+     * True when the date is a working day: not a Sunday (when skip_sundays
+     * is on) and not a recorded holiday.
+     */
+    public static function isWorkingDay(Carbon $date): bool
+    {
+        if ((bool) Settings::get('skip_sundays') && $date->isSunday()) {
+            return false;
+        }
+
+        return ! isset(self::holidaySet()[$date->toDateString()]);
+    }
+
     public static function clearCache(): void
     {
         Cache::forget(self::HOLIDAY_CACHE_KEY);

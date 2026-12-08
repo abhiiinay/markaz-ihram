@@ -144,6 +144,13 @@ class DashboardController extends Controller
 
         $needsAttentionCount = $sortedTraining->filter(fn (TrainingRecord $r) => $this->daysSinceEntry($r, $today) >= $gapDays)->count();
 
+        // On a working day, count training with no diary entry dated today.
+        $isWorkingDay = WorkingDays::isWorkingDay($today);
+        $notWrittenTodayCount = $isWorkingDay
+            ? $trainingRecords->filter(fn (TrainingRecord $r) => $r->started_on->lte($today)
+                && (! $r->last_entry_on || Carbon::parse($r->last_entry_on)->toDateString() !== $todayDate))->count()
+            : 0;
+
         $waitingRows = RemedialAssessmentResult::query()
             ->awaitingTraining($user)
             ->with(['assessment.student.teacher:id,name'])
@@ -191,6 +198,8 @@ class DashboardController extends Controller
             'training' => [
                 'in_progress_count' => $sortedTraining->count(),
                 'needs_attention_count' => $needsAttentionCount,
+                'not_written_today_count' => $notWrittenTodayCount,
+                'is_working_day' => $isWorkingDay,
                 'items' => DashboardTrainingItemResource::collection($sortedTraining->take(10))->resolve(),
             ],
             'waiting_for_training' => $waitingRows->take(10)->map(fn (RemedialAssessmentResult $r) => [
@@ -347,17 +356,16 @@ class DashboardController extends Controller
         $start = $today->copy()->startOfMonth()->subMonths(5);
         $end = $today->copy()->endOfMonth();
 
+        // Grouped in PHP rather than with DATE_FORMAT, so it also runs on SQLite.
         $clientsByMonth = CounselingClient::query()
             ->whereBetween('enrolled_on', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw("DATE_FORMAT(enrolled_on, '%Y-%m') as ym, COUNT(*) as total")
-            ->groupBy('ym')
-            ->pluck('total', 'ym');
+            ->pluck('enrolled_on')
+            ->countBy(fn ($date) => Carbon::parse($date)->format('Y-m'));
 
         $studentsByMonth = RemedialStudent::query()
             ->whereBetween('created_at', [$start->copy()->startOfDay(), $end->copy()->endOfDay()])
-            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COUNT(*) as total")
-            ->groupBy('ym')
-            ->pluck('total', 'ym');
+            ->pluck('created_at')
+            ->countBy(fn ($date) => Carbon::parse($date)->format('Y-m'));
 
         $trend = [];
         for ($i = 0; $i < 6; $i++) {
@@ -591,6 +599,7 @@ class DashboardController extends Controller
             'today_checklist' => [
                 'written' => $writtenTodayCount,
                 'total' => $inProgressRecords->count(),
+                'is_working_day' => WorkingDays::isWorkingDay($today),
             ],
             'needs_attention' => DashboardTrainingItemResource::collection($needsAttentionSorted->take(20))->resolve(),
             'in_progress' => DashboardTrainingItemResource::collection($inProgressSorted->take(20))->resolve(),

@@ -8,6 +8,7 @@ import { followupState } from '@/features/counseling/followups'
 import { SubjectPill } from '@/features/remedial/components'
 import { todayInIndia } from '@/lib/dates'
 import type { DashboardTrainingItem, FollowupItem } from './api'
+import { lastEntryText } from './helpers'
 
 type Tone = 'default' | 'danger' | 'warning'
 
@@ -59,37 +60,6 @@ export function StatCard({
     </Link>
   ) : (
     content
-  )
-}
-
-/** The big tile at the top of the dashboard: one headline number on the brand gradient, with room for small links underneath. */
-export function HeroStat({
-  title,
-  icon: Icon,
-  value,
-  label,
-  to,
-  children,
-}: {
-  title: string
-  icon: LucideIcon
-  value: number
-  label: string
-  to: string
-  children?: ReactNode
-}) {
-  return (
-    <div className="flex min-h-64 flex-col justify-between gap-6 rounded-2xl bg-linear-to-br from-[#0B6FB8] to-[#0A2E52] p-6 text-white sm:col-span-2 lg:row-span-2">
-      <div className="flex items-center gap-2.5 font-semibold">
-        <Icon className="size-6" aria-hidden="true" />
-        {title}
-      </div>
-      <Link to={to} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white">
-        <p className="text-7xl leading-none font-bold tabular-nums">{value}</p>
-        <p className="mt-2 text-lg">{label}</p>
-      </Link>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
   )
 }
 
@@ -200,13 +170,6 @@ export function FollowupRow({
       )}
     </div>
   )
-}
-
-function lastEntryText(item: DashboardTrainingItem): string {
-  if (!item.last_entry_on) return 'No diary entry yet'
-  if (item.days_since_entry === 0) return 'Last entry today'
-  if (item.days_since_entry === 1) return 'Last entry yesterday'
-  return `Last entry ${item.days_since_entry} days ago`
 }
 
 export function TrainingRow({

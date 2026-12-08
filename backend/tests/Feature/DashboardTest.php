@@ -408,7 +408,7 @@ test('teacher sees only their own training, respects the working-day diary gap b
         'completed_this_month' => 1,
         'waiting_for_training' => 1,
     ]);
-    expect($data['today_checklist'])->toBe(['written' => 0, 'total' => 3]);
+    expect($data['today_checklist'])->toBe(['written' => 0, 'total' => 3, 'is_working_day' => true]);
     expect($data['completed_this_month'])->toHaveCount(1);
     expect($data['waiting_for_training'][0]['days_waiting'])->toBe(1);
 
@@ -467,4 +467,50 @@ test('dashboard never exposes clinical or narrative text for any role', function
         $json = $this->actingAs($user)->getJson('/api/dashboard')->assertOk()->content();
         expect($json)->not->toContain('SECRET-NOTE');
     }
+});
+
+test('admin sees how many trainings have no diary entry today, and none on a Sunday or a holiday', function () {
+    $this->travelTo('2026-12-07 10:30:00'); // Monday
+    Settings::clearCache();
+    WorkingDays::clearCache();
+
+    $admin = User::factory()->create(['role' => Role::Admin]);
+
+    $writtenToday = TrainingRecord::factory()->create(['started_on' => '2026-12-01', 'status' => TrainingStatus::InProgress]);
+    TrainingDay::factory()->create(['training_record_id' => $writtenToday->id, 'day_no' => 1, 'entry_date' => '2026-12-07']);
+
+    $writtenYesterday = TrainingRecord::factory()->create(['started_on' => '2026-12-01', 'status' => TrainingStatus::InProgress]);
+    TrainingDay::factory()->create(['training_record_id' => $writtenYesterday->id, 'day_no' => 1, 'entry_date' => '2026-12-06']);
+
+    TrainingRecord::factory()->create(['started_on' => '2026-12-07', 'status' => TrainingStatus::InProgress]); // started today, nothing yet
+    TrainingRecord::factory()->create(['started_on' => '2026-11-01', 'status' => TrainingStatus::Completed]); // finished, not counted
+
+    $training = fn () => $this->actingAs($admin)->getJson('/api/dashboard')->assertOk()->json('data.training');
+
+    expect($training()['not_written_today_count'])->toBe(2);
+    expect($training()['is_working_day'])->toBeTrue();
+
+    // Sunday, with skip_sundays on by default
+    $this->travelTo('2026-12-13 10:30:00');
+    expect($training()['is_working_day'])->toBeFalse();
+    expect($training()['not_written_today_count'])->toBe(0);
+
+    // A holiday on a weekday
+    $this->travelTo('2026-12-07 10:30:00');
+    Holiday::create(['date' => '2026-12-07', 'name' => 'Test holiday']);
+    WorkingDays::clearCache();
+    expect($training()['is_working_day'])->toBeFalse();
+    expect($training()['not_written_today_count'])->toBe(0);
+});
+
+test('teacher today checklist says when today is not a working day', function () {
+    $this->travelTo('2026-12-13 10:30:00'); // Sunday, skip_sundays on by default
+    Settings::clearCache();
+    WorkingDays::clearCache();
+
+    $teacher = User::factory()->create(['role' => Role::Teacher]);
+
+    $checklist = $this->actingAs($teacher)->getJson('/api/dashboard')->assertOk()->json('data.today_checklist');
+
+    expect($checklist['is_working_day'])->toBeFalse();
 });

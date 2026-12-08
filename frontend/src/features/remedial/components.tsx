@@ -3,12 +3,14 @@ import { cn } from '@/lib/utils'
 import { subjectLabels, trainingStatusLabels, type Subject, type TrainingStatus } from './options'
 
 /** A small rounded badge naming a subject. */
-export function SubjectPill({ subject, tone = 'default' }: { subject: Subject; tone?: 'default' | 'attention' }) {
+export function SubjectPill({ subject, tone = 'default' }: { subject: Subject; tone?: 'default' | 'attention' | 'brand' }) {
   return (
     <span
       className={cn(
         'rounded-full px-2.5 py-0.5 text-xs font-medium',
-        tone === 'attention' ? 'bg-amber-100 text-amber-900' : 'bg-muted',
+        tone === 'attention' && 'bg-amber-100 text-amber-900',
+        tone === 'brand' && 'bg-accent font-semibold text-accent-foreground',
+        tone === 'default' && 'bg-muted',
       )}
     >
       {subjectLabels[subject]}

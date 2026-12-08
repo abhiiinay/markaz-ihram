@@ -48,8 +48,8 @@ test('shows loading placeholders then error notice when request fails', async ()
   expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
 })
 
-test('admin sees all stat cards, ordered follow-ups, needs-attention training and recent activity', async () => {
-  const payload: AdminDashboardData = {
+function adminPayload(): AdminDashboardData {
+  return {
     role: 'admin',
     counts: {
       counseling: { active: 12, closed: 4, no_day_1: 2 },
@@ -90,6 +90,8 @@ test('admin sees all stat cards, ordered follow-ups, needs-attention training an
     training: {
       in_progress_count: 2,
       needs_attention_count: 1,
+      not_written_today_count: 2,
+      is_working_day: true,
       items: [
         {
           id: 21,
@@ -195,80 +197,113 @@ test('admin sees all stat cards, ordered follow-ups, needs-attention training an
       next_holiday: { date: '2026-12-25', name: 'Christmas' },
     },
   }
+}
 
-  vi.mocked(getDashboard).mockResolvedValue(payload)
+test('admin sees the needs-action tiles, counseling and remedial panels, month card, staff workload, activity and system strip', async () => {
+  vi.mocked(getDashboard).mockResolvedValue(adminPayload())
   wrap()
 
+  // Header
   expect(await screen.findByRole('heading', { level: 1, name: /Fathima Rahman$/ })).toBeInTheDocument()
   expect(screen.getByText('Monday, 7 December 2026')).toBeInTheDocument()
-
-  expect(screen.getByRole('link', { name: /Active clients/ })).toHaveAttribute('href', '/counseling')
-  expect(screen.getByRole('link', { name: /Day 1 not written/ })).toHaveAttribute('href', '/counseling')
-  expect(screen.getByRole('link', { name: /Students/ })).toHaveAttribute('href', '/assessments')
-  expect(screen.getByRole('link', { name: /Training in progress/ })).toHaveAttribute('href', '/training')
-  expect(screen.getByRole('link', { name: /Waiting for training/ })).toHaveAttribute('href', '/training')
-  expect(screen.getByRole('link', { name: /Active staff/ })).toHaveAttribute('href', '/staff')
-
-  const overdueLink = screen.getByRole('link', { name: 'Overdue Client' })
-  const todayLink = screen.getByRole('link', { name: 'Today Client' })
-  const weekLink = screen.getByRole('link', { name: 'Week Client' })
-  expect(overdueLink.compareDocumentPosition(todayLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(todayLink.compareDocumentPosition(weekLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-  const needsAttentionSection = screen.getByRole('heading', { name: 'Needs attention' }).closest('section')!
-  expect(within(needsAttentionSection).getByRole('link', { name: 'Zaid' })).toHaveAttribute('href', '/training/21')
-  expect(within(needsAttentionSection).getByText(/2 diary days/)).toBeInTheDocument()
-  expect(within(needsAttentionSection).getByText(/No diary entry for 4 working days/)).toBeInTheDocument()
-  expect(within(needsAttentionSection).queryByRole('link', { name: 'Hana' })).not.toBeInTheDocument()
-
-  const inProgressSection = screen.getByRole('heading', { name: 'Training in progress' }).closest('section')!
-  expect(within(inProgressSection).getByRole('link', { name: 'Hana' })).toHaveAttribute('href', '/training/22')
-  expect(within(inProgressSection).getByText(/1 diary day/)).toBeInTheDocument()
-  expect(within(inProgressSection).getByText(/Last entry yesterday/)).toBeInTheDocument()
-
-  const activitySection = screen.getByRole('heading', { name: 'Recent activity' }).closest('section')!
-  expect(within(activitySection).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/activity')
-  expect(within(activitySection).getByText('Logged in')).toBeInTheDocument()
+  // 1 lost + 1 overdue + 1 due today + 2 diaries + 3 waiting
+  expect(screen.getByText('8 things need attention today.')).toBeInTheDocument()
 
   // Quick actions
   expect(screen.getByRole('link', { name: 'New client' })).toHaveAttribute('href', '/counseling/new')
   expect(screen.getByRole('link', { name: 'New assessment' })).toHaveAttribute('href', '/assessments/new')
   expect(screen.getByRole('link', { name: 'Add staff' })).toHaveAttribute('href', '/staff/new')
 
-  // Lost to follow-up red card
-  const lostSection = screen.getByRole('heading', { name: /Lost to follow-up/ }).closest('section')!
-  expect(within(lostSection).getByRole('link', { name: 'Lost Client' })).toHaveAttribute('href', '/counseling/19')
-  expect(within(lostSection).getByText('17 days overdue')).toBeInTheDocument()
+  // Needs action today
+  const needs = screen.getByRole('heading', { name: 'Needs action today' }).closest('section')!
+  expect(within(needs).getByRole('link', { name: /Follow-up overdue/ })).toHaveAttribute('href', '/counseling')
+  expect(within(needs).getByText('Overdue Client · since 5 Dec')).toBeInTheDocument()
+  expect(within(needs).getByRole('link', { name: /Follow-ups due today/ })).toHaveAttribute('href', '/counseling')
+  expect(within(needs).getByText('Today Client')).toBeInTheDocument()
+  expect(within(needs).getByRole('link', { name: /Diaries not written today/ })).toHaveAttribute('href', '/training')
+  expect(within(needs).getByText('Zaid · Arabic and 1 more')).toBeInTheDocument()
+  expect(within(needs).getByRole('link', { name: /Waiting to start training/ })).toHaveAttribute('href', '/training')
+  expect(within(needs).getByText('Noor · Arabic and 2 more')).toBeInTheDocument()
+
+  // Counseling panel
+  const counseling = screen.getByRole('heading', { name: 'Counseling' }).closest('section')!
+  expect(within(counseling).getByRole('link', { name: /Active clients/ })).toHaveAttribute('href', '/counseling')
+  expect(within(counseling).getByRole('link', { name: /Day 1 not written/ })).toHaveAttribute('href', '/counseling')
+  expect(within(counseling).getByRole('link', { name: 'All clients' })).toHaveAttribute('href', '/counseling')
+  const overdueLink = within(counseling).getByRole('link', { name: 'Overdue Client' })
+  const todayLink = within(counseling).getByRole('link', { name: 'Today Client' })
+  const weekLink = within(counseling).getByRole('link', { name: 'Week Client' })
+  expect(overdueLink).toHaveAttribute('href', '/counseling/10')
+  expect(overdueLink.compareDocumentPosition(todayLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(todayLink.compareDocumentPosition(weekLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(counseling).getByText('Overdue 2 days')).toBeInTheDocument()
+  expect(within(counseling).getByText('Today')).toBeInTheDocument()
+  expect(within(counseling).getByText('In 3 days')).toBeInTheDocument()
+
+  // Lost to follow-up box inside the counseling panel
+  const lost = screen.getByRole('heading', { name: /Lost to follow-up/ }).closest('section')!
+  expect(within(lost).getByRole('link', { name: 'Lost Client' })).toHaveAttribute('href', '/counseling/19')
+  expect(within(lost).getByText('17 days overdue')).toBeInTheDocument()
+
+  // Remedial panel
+  const remedial = screen.getByRole('heading', { name: 'Remedial' }).closest('section')!
+  expect(within(remedial).getByRole('link', { name: /Students/ })).toHaveAttribute('href', '/assessments')
+  expect(within(remedial).getByRole('link', { name: /In training/ })).toHaveAttribute('href', '/training')
+  expect(within(remedial).getByRole('link', { name: 'Zaid' })).toHaveAttribute('href', '/training/21')
+  expect(within(remedial).getByText(/2 diary days/)).toBeInTheDocument()
+  expect(within(remedial).getByText('No diary for 4 working days')).toBeInTheDocument()
+  expect(within(remedial).getByRole('link', { name: 'Hana' })).toHaveAttribute('href', '/training/22')
+  expect(within(remedial).getByText(/1 diary day · last entry yesterday/)).toBeInTheDocument()
+  expect(within(remedial).getByText('No diary today')).toBeInTheDocument()
+  expect(within(remedial).getByRole('link', { name: 'Noor' })).toHaveAttribute('href', '/assessments/71')
+  expect(within(remedial).getByText(/waiting 6 days/)).toBeInTheDocument()
+  expect(within(remedial).getByRole('link', { name: 'Open assessment' })).toHaveAttribute('href', '/assessments/71')
+
+  // Month card and chart
+  const month = screen.getByRole('heading', { name: 'December so far' }).closest('section')!
+  expect(within(month).getByText('Compared with November')).toBeInTheDocument()
+  expect(within(month).getByText('+2')).toBeInTheDocument()
+  expect(within(month).getByText('-2')).toBeInTheDocument()
+  expect(within(month).getByText('same')).toBeInTheDocument()
+  expect(within(month).getByRole('img', { name: /Dec 4 and 3/ })).toBeInTheDocument()
 
   // Staff workload with /staff/:id links and red/amber highlights
-  const workloadSection = screen.getByRole('heading', { name: 'Staff workload' }).closest('section')!
-  const psychLinks = within(workloadSection).getAllByRole('link', { name: 'Dr. Amina' })
-  expect(psychLinks[0]).toHaveAttribute('href', '/staff/2')
-  const teacherLinks = within(workloadSection).getAllByRole('link', { name: 'Salma' })
-  expect(teacherLinks[0]).toHaveAttribute('href', '/staff/4')
-  const redOverdue = within(workloadSection).getAllByText('2').find((el) => el.className.includes('text-red-700'))
-  expect(redOverdue).toBeDefined()
-  const amberAttention = within(workloadSection).getAllByText('1').find((el) => el.className.includes('text-amber-800'))
-  expect(amberAttention).toBeDefined()
+  const workload = screen.getByRole('heading', { name: 'Staff workload' }).closest('section')!
+  expect(within(workload).getByRole('link', { name: 'Dr. Amina' })).toHaveAttribute('href', '/staff/2')
+  expect(within(workload).getByRole('link', { name: 'Salma' })).toHaveAttribute('href', '/staff/4')
+  expect(within(workload).getAllByText('2').find((el) => el.className.includes('text-red-700'))).toBeDefined()
+  expect(within(workload).getAllByText('1').find((el) => el.className.includes('text-amber-800'))).toBeDefined()
 
-  // Month comparison & 6-month trend
-  expect(screen.getByText('↑ +2 vs 2')).toBeInTheDocument()
-  expect(screen.getByText('↓ -2 vs 12')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: '6-month trend' })).toBeInTheDocument()
+  // Recent activity
+  const activity = screen.getByRole('heading', { name: 'Recent activity' }).closest('section')!
+  expect(within(activity).getByRole('link', { name: 'Activity log' })).toHaveAttribute('href', '/activity')
+  expect(within(activity).getByText('logged in')).toBeInTheDocument()
 
-  // Waiting to start
-  const waitingSection = screen.getByRole('heading', { name: 'Waiting to start' }).closest('section')!
-  expect(within(waitingSection).getByRole('link', { name: 'Noor' })).toHaveAttribute('href', '/assessments/71')
-  expect(within(waitingSection).getByText(/6 days waiting/)).toBeInTheDocument()
+  // System strip
+  const system = screen.getByRole('heading', { name: 'System' }).closest('section')!
+  expect(within(system).getByRole('link', { name: /failed logins in 24 h/ })).toHaveAttribute('href', '/activity?kind=failed_logins')
+  expect(within(system).getByRole('link', { name: /deleted records/ })).toHaveAttribute('href', '/deleted')
+  expect(within(system).getByText(/Christmas/)).toBeInTheDocument()
+})
 
-  // System card
-  const systemSection = screen.getByRole('heading', { name: 'System' }).closest('section')!
-  expect(within(systemSection).getByRole('link', { name: /Failed logins \(24h\)/ })).toHaveAttribute(
-    'href',
-    '/activity?kind=failed_logins',
-  )
-  expect(within(systemSection).getByRole('link', { name: /Deleted records/ })).toHaveAttribute('href', '/deleted')
-  expect(within(systemSection).getByText('Christmas')).toBeInTheDocument()
+test('admin diaries tile says when today is not a working day, and the header says when nothing needs attention', async () => {
+  const payload = adminPayload()
+  payload.training.is_working_day = false
+  payload.training.not_written_today_count = 0
+  payload.lost_to_followup = { count: 0, items: [] }
+  payload.followups = { overdue_count: 0, today_count: 0, week_count: 0, items: [] }
+  payload.counts.remedial.waiting_for_training = 0
+  payload.waiting_for_training = []
+  vi.mocked(getDashboard).mockResolvedValue(payload)
+  wrap()
+
+  expect(await screen.findByText('Nothing needs attention today.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Diaries not written today/ })).toHaveTextContent('Not a working day')
+  expect(screen.getByText('None overdue')).toBeInTheDocument()
+  expect(screen.getByText('No follow-ups due in the next 7 days.')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: /Lost to follow-up/ })).not.toBeInTheDocument()
+  // Not a working day: no "No diary today" chip
+  expect(screen.queryByText('No diary today')).not.toBeInTheDocument()
 })
 
 test('psychologist sees overdue, today, next 7 days with Add Day N and Write Day 1, and no staff or activity', async () => {
@@ -308,6 +343,12 @@ test('psychologist sees overdue, today, next 7 days with Add Day N and Write Day
   wrap()
 
   expect(await screen.findByText(/Amina K$/)).toBeInTheDocument()
+  // 1 overdue + 1 due today + 1 Day 1 not written
+  expect(screen.getByText('3 things need attention today.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Follow-up overdue/ })).toHaveTextContent('Client A · since 6 Dec')
+  expect(screen.getAllByRole('link', { name: /Day 1 not written/ })[0]).toHaveTextContent('New Client · enrolled 7 Dec')
+  expect(screen.getByRole('link', { name: 'Reschedule' })).toHaveAttribute('href', '/counseling/31?reschedule=1')
+  expect(screen.getByText('Overdue 1 day')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'New client' })).toHaveAttribute('href', '/counseling/new')
   expect(screen.getByRole('link', { name: 'Add Day 3' })).toHaveAttribute('href', '/counseling/31/sessions/new')
   expect(screen.getByRole('link', { name: 'Add Day 2' })).toHaveAttribute('href', '/counseling/32/sessions/new')
@@ -417,7 +458,7 @@ test('teacher sees needs-attention training, Write today diary link, waiting to 
         student: { id: 9, reg_no: 'RM-2026-0009', name: 'Riyan' },
       },
     ],
-    today_checklist: { written: 1, total: 2 },
+    today_checklist: { written: 1, total: 2, is_working_day: true },
     completed_this_month: [
       {
         id: 60,
@@ -432,6 +473,11 @@ test('teacher sees needs-attention training, Write today diary link, waiting to 
   wrap()
 
   expect(await screen.findByRole('heading', { level: 1, name: /Salma P$/ })).toBeInTheDocument()
+  // 1 diary left to write today + 1 subject waiting
+  expect(screen.getByText('2 things need attention today.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Diaries to write today/ })).toHaveAttribute('href', '/training')
+  expect(screen.getByRole('link', { name: /Behind on the diary/ })).toHaveTextContent('Nadia · Malayalam')
+  expect(screen.getAllByText('No diary for 4 working days')).toHaveLength(2)
   expect(screen.getByRole('link', { name: 'New assessment' })).toHaveAttribute('href', '/assessments/new')
   expect(screen.getByText('Diary written today: 1 of 2')).toBeInTheDocument()
   expect(screen.getByText(/Last entry 4 days ago/)).toBeInTheDocument()
@@ -449,3 +495,35 @@ test('teacher sees needs-attention training, Write today diary link, waiting to 
   expect(screen.queryByText('Active clients')).not.toBeInTheDocument()
 })
 
+test('teacher dashboard says when today is not a working day', async () => {
+  auth.role = 'teacher'
+  const payload: TeacherDashboardData = {
+    role: 'teacher',
+    counts: { students: 1, training_in_progress: 1, needs_attention: 0, completed_this_month: 0, waiting_for_training: 0 },
+    needs_attention: [],
+    in_progress: [
+      {
+        id: 70,
+        subject: 'english',
+        started_on: '2026-12-01',
+        days_count: 2,
+        last_entry_on: '2026-12-05',
+        days_since_entry: 1,
+        needs_attention: false,
+        student: { id: 14, reg_no: 'RM-2026-0014', name: 'Hiba' },
+      },
+    ],
+    waiting_for_training: [],
+    today_checklist: { written: 0, total: 1, is_working_day: false },
+    completed_this_month: [],
+  }
+
+  vi.mocked(getDashboard).mockResolvedValue(payload)
+  wrap()
+
+  expect(await screen.findByText('Nothing needs attention today.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Diaries to write today/ })).toHaveTextContent('Not a working day')
+  expect(screen.getByText('Today is not a working day.')).toBeInTheDocument()
+  expect(screen.queryByText('No diary today')).not.toBeInTheDocument()
+  expect(screen.getByText('No training completed yet this month.')).toBeInTheDocument()
+})

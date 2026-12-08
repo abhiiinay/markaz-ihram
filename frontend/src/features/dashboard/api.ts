@@ -66,6 +66,9 @@ export type AdminDashboardData = {
   training: {
     in_progress_count: number
     needs_attention_count: number
+    /** In-progress training with no diary entry dated today (0 when today is not a working day). */
+    not_written_today_count: number
+    is_working_day: boolean
     items: DashboardTrainingItem[]
   }
   waiting_for_training: WaitingItem[]
@@ -126,7 +129,7 @@ export type TeacherDashboardData = {
     completed_this_month: number
     waiting_for_training: number
   }
-  today_checklist: { written: number; total: number }
+  today_checklist: { written: number; total: number; is_working_day: boolean }
   needs_attention: DashboardTrainingItem[]
   in_progress: DashboardTrainingItem[]
   completed_this_month: {
