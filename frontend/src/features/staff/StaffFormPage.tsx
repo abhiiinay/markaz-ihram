@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors, type Role, type User } from '@/lib/api'
 import { roleLabels, staffGenderLabels } from '@/lib/auth'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -64,13 +67,14 @@ function valuesFromStaff(staff: User): StaffFormValues {
 export default function StaffFormPage() {
   const params = useParams()
   // A new key gives each type, and each person, a fresh form.
-  return <StaffFormLoader key={params.type ?? params.id} />
+  // Keyed by the id alone: the name part of the address is filled in after loading and must not reset the form.
+  return <StaffFormLoader key={params.type ?? String(parseId(params.id))} />
 }
 
 function StaffFormLoader() {
   const params = useParams()
   const newRole = roleFromType(params.type)
-  const id = params.id ? Number(params.id) : null
+  const id = params.id ? parseId(params.id) : null
 
   const staff = useQuery({
     queryKey: ['staff', 'detail', id],
@@ -90,6 +94,8 @@ function StaffFormLoader() {
 
 function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
   const isNew = saved === null
+  usePageTitle(isNew ? `Add ${roleLabels[role].toLowerCase()}` : `Edit ${saved.name}`)
+  useCanonicalPath(saved ? `/staff/${withSlug(saved.id, saved.name)}/edit` : null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const location = useLocation()

@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, CalendarClock, CheckCircle2, Download, Eye, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
@@ -116,7 +119,7 @@ function ClientDetailsModal({ client: c, open, onClose }: { client: Client; open
 /** A client's counseling sessions, with their full enrolment details in a top modal. */
 export default function CounselingClientPage() {
   const params = useParams()
-  const id = Number(params.id)
+  const id = parseId(params.id)
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -137,6 +140,9 @@ export default function CounselingClientPage() {
     queryKey: ['counseling', 'client', id],
     queryFn: () => getClient(id),
   })
+
+  usePageTitle(client.data?.name)
+  useCanonicalPath(client.data ? `/counseling/${withSlug(id, client.data.file_no)}` : null)
 
   const openReschedule = (currentNext: string | null) => {
     const today = todayInIndia()

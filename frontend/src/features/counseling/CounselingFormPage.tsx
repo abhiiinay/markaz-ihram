@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
@@ -38,7 +41,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** Enrol a client (/counseling/new) or edit one (/counseling/:id/edit), in the paper form's order. */
 export default function CounselingFormPage() {
   const params = useParams()
-  const id = params.id ? Number(params.id) : null
+  const id = params.id ? parseId(params.id) : null
   const isNew = id === null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -129,6 +132,9 @@ export default function CounselingFormPage() {
       }
     },
   })
+
+  usePageTitle(isNew ? 'New client' : client.data ? `Edit ${client.data.name}` : null)
+  useCanonicalPath(!isNew && client.data ? `/counseling/${withSlug(id, client.data.file_no)}/edit` : null)
 
   if (!isNew && client.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (!isNew && client.isError) return <ErrorNotice>{getErrorMessage(client.error)}</ErrorNotice>

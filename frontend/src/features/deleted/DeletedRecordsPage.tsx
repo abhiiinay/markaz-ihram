@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw, Trash2 } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -16,6 +17,7 @@ const tabs: { type: DeletedType; label: string }[] = [
 ]
 
 export default function DeletedRecordsPage() {
+  usePageTitle('Deleted records')
   const queryClient = useQueryClient()
   const [type, setType] = useState<DeletedType>('counseling-clients')
   const [notice, setNotice] = useState<string | null>(null)

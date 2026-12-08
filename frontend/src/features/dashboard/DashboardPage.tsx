@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
@@ -55,6 +56,7 @@ function DashboardSkeleton() {
 }
 
 export default function DashboardPage() {
+  usePageTitle('Dashboard')
   const me = useMe()
   const query = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard, staleTime: 30_000 })
 

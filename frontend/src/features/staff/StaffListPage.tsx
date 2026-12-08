@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Mail, Pencil, Phone, Plus, Search, Trash2, Users } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, type Role, type User } from '@/lib/api'
 import { roleLabels, staffGenderLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
@@ -54,6 +55,7 @@ function CountPill({
 }
 
 export default function StaffListPage() {
+  usePageTitle('Staff')
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
   const me = useMe()

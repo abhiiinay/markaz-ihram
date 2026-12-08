@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, Pencil, RotateCcw, Trash2, UserCog } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -26,7 +29,7 @@ const findings = [
 
 /** One assessment, read-only (/assessments/:id): the student, the findings, and what happens next. */
 export default function AssessmentPage() {
-  const id = Number(useParams().id)
+  const id = parseId(useParams().id)
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -74,6 +77,9 @@ export default function AssessmentPage() {
     },
     onError: (e) => setError(getErrorMessage(e)),
   })
+
+  usePageTitle(query.data?.student.name)
+  useCanonicalPath(query.data ? `/assessments/${withSlug(id, query.data.student.reg_no)}` : null)
 
   if (query.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (query.isError) return <ErrorNotice>{getErrorMessage(query.error)}</ErrorNotice>

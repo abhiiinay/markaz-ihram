@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { parseId } from '@/lib/slug'
 import { getErrorMessage } from '@/lib/api'
 import { formatDate } from '@/lib/dates'
 import { genderLabels } from '@/features/counseling/options'
@@ -70,7 +71,7 @@ function SignatureBlock({
 }
 
 export default function TrainingPrintPage() {
-  const id = Number(useParams().id)
+  const id = parseId(useParams().id)
   const [settledUrls, setSettledUrls] = useState<string[]>([])
 
   const query = useQuery({

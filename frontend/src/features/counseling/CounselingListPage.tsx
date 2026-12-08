@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Download, HeartHandshake, Plus, Search } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -16,6 +17,7 @@ import { FollowupBadge, FollowupsPanel } from './Sessions'
 
 /** The client table: a psychologist's own clients, or everyone's for the admin. */
 export default function CounselingListPage() {
+  usePageTitle('Counseling')
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
   const me = useMe()

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { History } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { Button } from '@/components/ui/button'
@@ -32,6 +33,7 @@ function Record({ line }: { line: ActivityLine }) {
 
 /** Who did what, when, on which record. Read-only: nobody can change the log. */
 export default function ActivityPage() {
+  usePageTitle('Activity')
   const [filters, setFilters] = useState<ActivityFilters>({ kind: '', user: '', from: '', to: '', page: 1 })
   const set = (change: Partial<ActivityFilters>) => setFilters((f) => ({ ...f, ...change, page: change.page ?? 1 }))
 

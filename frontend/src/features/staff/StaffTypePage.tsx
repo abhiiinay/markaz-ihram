@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { ArrowLeft, BookOpen, HeartHandshake } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { roleLabels } from '@/lib/auth'
 
 const choices = [
@@ -17,6 +18,7 @@ const choices = [
 
 /** First step of adding staff (/staff/new): choose the kind of staff member. */
 export default function StaffTypePage() {
+  usePageTitle('Add staff')
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div>

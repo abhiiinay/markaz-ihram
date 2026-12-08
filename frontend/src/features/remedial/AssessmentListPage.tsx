@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ClipboardCheck, Download, Plus, Search } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -16,6 +17,7 @@ import { SubjectPill } from './components'
 
 /** The assessments: a teacher's own students', or everyone's for the admin. */
 export default function AssessmentListPage() {
+  usePageTitle('Assessments')
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
   const me = useMe()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { parseId } from '@/lib/slug'
 import { getErrorMessage } from '@/lib/api'
 import { formatDate } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
@@ -81,7 +82,7 @@ function ScaledPrintTree({ children }: { children: ReactNode }) {
 }
 
 export default function CounselingPrintPage() {
-  const id = Number(useParams().id)
+  const id = parseId(useParams().id)
 
   const clientQuery = useQuery({
     queryKey: ['counseling', 'client', id],

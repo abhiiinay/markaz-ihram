@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { roleLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
 import Avatar from '@/components/Avatar'
@@ -10,6 +11,7 @@ import ChangePasswordDialog from './ChangePasswordDialog'
 
 /** The logged-in user's own account: all their details, and a button to change the password. */
 export default function ProfilePage() {
+  usePageTitle('Profile')
   const me = useMe()
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)

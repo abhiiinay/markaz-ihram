@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -12,6 +13,7 @@ import { ErrorNotice, SuccessNotice } from '@/components/Notice'
 import { createHoliday, deleteHoliday, getSettings, listHolidays, updateSettings, type Holiday } from './api'
 
 export default function SettingsPage() {
+  usePageTitle('Settings')
   const queryClient = useQueryClient()
   const today = todayInIndia()
   const currentYear = Number(today.slice(0, 4))

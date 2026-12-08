@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
@@ -15,7 +18,7 @@ import StaffDetails, { Row, Section } from './StaffDetails'
 
 /** Everything about one staff member (/staff/:id). Editing is a separate page. */
 export default function StaffDetailPage() {
-  const id = Number(useParams().id)
+  const id = parseId(useParams().id)
   const location = useLocation()
   const navigate = useNavigate()
   const state = location.state as { notice?: string; error?: string } | null
@@ -27,6 +30,8 @@ export default function StaffDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const staff = useQuery({ queryKey: ['staff', 'detail', id], queryFn: () => getStaff(id) })
+  usePageTitle(staff.data?.name)
+  useCanonicalPath(staff.data ? `/staff/${withSlug(id, staff.data.name)}` : null)
 
   const toggleActive = useMutation({
     mutationFn: (active: boolean) => setStaffActive(id, active),

@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
@@ -37,7 +40,7 @@ const languageBoxes = [
 export default function AssessmentFormPage() {
   const params = useParams()
   const [search] = useSearchParams()
-  const id = params.id ? Number(params.id) : null
+  const id = params.id ? parseId(params.id) : null
   const isNew = id === null
   // "Assess again": an existing student's details come ready-filled.
   const studentId = isNew && search.get('student') ? Number(search.get('student')) : null
@@ -111,6 +114,19 @@ export default function AssessmentFormPage() {
       }
     },
   })
+
+  usePageTitle(
+    isNew
+      ? student.data
+        ? `Assess ${student.data.name} again`
+        : 'New assessment'
+      : assessment.data
+        ? `Edit ${assessment.data.student.name}`
+        : null,
+  )
+  useCanonicalPath(
+    id !== null && assessment.data ? `/assessments/${withSlug(id, assessment.data.student.reg_no)}/edit` : null,
+  )
 
   if (!isNew && assessment.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (!isNew && assessment.isError) return <ErrorNotice>{getErrorMessage(assessment.error)}</ErrorNotice>

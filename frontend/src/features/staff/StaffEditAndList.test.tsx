@@ -266,3 +266,26 @@ test('deletes a staff member from the list after confirmation', async () => {
 
   expect(deleteStaff).toHaveBeenCalledWith(5)
 })
+
+// --- The browser tab shows the name, not the number in the address -----------------
+
+test('shows the person\'s name in the tab on their details page', async () => {
+  renderAt('/staff/5')
+
+  await screen.findByRole('heading', { name: 'Aby Thomas' })
+  expect(document.title).toBe('Aby Thomas | Markaz IHRAM')
+})
+
+test('shows "Edit name" in the tab on the edit page', async () => {
+  renderAt('/staff/5/edit')
+
+  await screen.findByDisplayValue('Aby Thomas')
+  expect(document.title).toBe('Edit Aby Thomas | Markaz IHRAM')
+})
+
+test('names the staff list in the tab', async () => {
+  renderAt('/staff')
+
+  await screen.findByRole('heading', { name: 'Aby Thomas' })
+  expect(document.title).toBe('Staff | Markaz IHRAM')
+})

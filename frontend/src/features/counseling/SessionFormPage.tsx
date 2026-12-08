@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ArrowLeft } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -31,7 +34,7 @@ const quickPicks = [
  */
 export default function SessionFormPage() {
   const params = useParams()
-  const clientId = Number(params.id)
+  const clientId = parseId(params.id)
   const sessionId = params.sessionId ? Number(params.sessionId) : null
   const location = useLocation()
   const navigate = useNavigate()
@@ -42,6 +45,13 @@ export default function SessionFormPage() {
 
   const client = useQuery({ queryKey: ['counseling', 'client', clientId], queryFn: () => getClient(clientId) })
   const sessions = useQuery({ queryKey: ['counseling', 'sessions', clientId], queryFn: () => listSessions(clientId) })
+
+  usePageTitle(client.data ? `${client.data.name} · ${sessionId ? 'Edit session' : 'New session'}` : null)
+  useCanonicalPath(
+    client.data
+      ? `/counseling/${withSlug(clientId, client.data.file_no)}/sessions/${sessionId ? `${sessionId}/edit` : 'new'}`
+      : null,
+  )
 
   if (client.isPending || sessions.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (client.isError) return <ErrorNotice>{getErrorMessage(client.error)}</ErrorNotice>

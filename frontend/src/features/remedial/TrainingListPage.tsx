@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Download, Search } from 'lucide-react'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -23,6 +24,7 @@ const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'review', 'complete
  * "needs remedial"), then the training records, in progress or completed.
  */
 export default function TrainingListPage() {
+  usePageTitle('Training')
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()

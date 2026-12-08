@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, Download, Trash2 } from 'lucide-react'
+import { parseId, withSlug } from '@/lib/slug'
+import { useCanonicalPath } from '@/lib/useCanonicalPath'
+import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
@@ -20,7 +23,7 @@ import Diary from './Diary'
 import NarrativeForm, { type FieldDef } from './NarrativeForm'
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad'
 import Signatures, { textToSignatureBlob } from './Signatures'
-import { isLanguage } from './options'
+import { isLanguage, subjectLabels } from './options'
 
 const registrationFields = (language: boolean): FieldDef[] => [
   { name: 'started_on', label: 'Date of admission', date: true },
@@ -51,7 +54,7 @@ const closingFields = (language: boolean): FieldDef[] => [
 
 /** One training record (/training/:id): the paper Training Record, filled in on screen. */
 export default function TrainingPage() {
-  const id = Number(useParams().id)
+  const id = parseId(useParams().id)
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -143,6 +146,9 @@ export default function TrainingPage() {
     },
     onError: (e) => setError(getErrorMessage(e)),
   })
+
+  usePageTitle(query.data ? `${query.data.student.name} · ${subjectLabels[query.data.subject]}` : null)
+  useCanonicalPath(query.data ? `/training/${withSlug(id, query.data.student.reg_no)}` : null)
 
   if (query.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (query.isError) return <ErrorNotice>{getErrorMessage(query.error)}</ErrorNotice>
