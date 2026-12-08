@@ -2,13 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CaseStatus;
 use App\Enums\Role;
+use App\Enums\TrainingStatus;
 use App\Http\Requests\StaffStatusRequest;
 use App\Http\Requests\StoreStaffRequest;
 use App\Http\Requests\UpdateStaffRequest;
+use App\Http\Resources\ActivityResource;
 use App\Http\Resources\UserResource;
+use App\Models\Activity;
+use App\Models\CounselingClient;
+use App\Models\CounselingSession;
+use App\Models\RemedialAssessmentResult;
+use App\Models\RemedialStudent;
+use App\Models\TrainingDay;
+use App\Models\TrainingRecord;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
@@ -85,7 +96,89 @@ class StaffController extends Controller
 
     public function show(User $user)
     {
-        return new UserResource($user);
+        $recentActivity = Activity::query()
+            ->with(['causer', 'subject'])
+            ->where('causer_type', User::class)
+            ->where('causer_id', $user->id)
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get();
+
+        return (new UserResource($user))->additional([
+            'workload' => $this->workloadFor($user),
+            'recent_activity' => ActivityResource::collection($recentActivity)->resolve(),
+        ]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function workloadFor(User $user): ?array
+    {
+        $today = Carbon::today('Asia/Kolkata');
+        $monthStart = $today->copy()->startOfMonth();
+        $monthEnd = $today->copy()->endOfMonth();
+
+        if ($user->role === Role::Teacher) {
+            $lastEntry = TrainingDay::query()
+                ->whereHas('trainingRecord', fn ($q) => $q->where('teacher_id', $user->id))
+                ->max('entry_date');
+
+            return [
+                'role' => Role::Teacher->value,
+                'students' => RemedialStudent::query()->where('teacher_id', $user->id)->count(),
+                'in_training' => TrainingRecord::query()
+                    ->where('teacher_id', $user->id)
+                    ->where('status', TrainingStatus::InProgress)
+                    ->count(),
+                'waiting_to_start' => RemedialAssessmentResult::query()
+                    ->where('needs_remedial', true)
+                    ->whereHas('assessment.student', fn ($q) => $q->where('teacher_id', $user->id))
+                    ->whereNotExists(function ($q) {
+                        $q->selectRaw(1)
+                            ->from('training_records')
+                            ->whereColumn('training_records.assessment_id', 'remedial_assessment_results.assessment_id')
+                            ->whereColumn('training_records.subject', 'remedial_assessment_results.subject')
+                            ->whereNull('training_records.deleted_at');
+                    })
+                    ->count(),
+                'completed_this_month' => TrainingRecord::query()
+                    ->where('teacher_id', $user->id)
+                    ->where('status', TrainingStatus::Completed)
+                    ->whereBetween('completed_at', [$monthStart, $monthEnd])
+                    ->count(),
+                'last_diary_entry_on' => $lastEntry ? Carbon::parse($lastEntry)->toDateString() : null,
+            ];
+        }
+
+        if ($user->role === Role::Psychologist) {
+            $lastSession = CounselingSession::query()
+                ->whereHas('client', fn ($q) => $q->where('psychologist_id', $user->id))
+                ->max('held_on');
+
+            return [
+                'role' => Role::Psychologist->value,
+                'active_clients' => CounselingClient::query()
+                    ->where('psychologist_id', $user->id)
+                    ->where('status', CaseStatus::Active)
+                    ->count(),
+                'overdue_followups' => CounselingClient::query()
+                    ->where('psychologist_id', $user->id)
+                    ->where('status', CaseStatus::Active)
+                    ->whereNotNull('next_followup_on')
+                    ->whereDate('next_followup_on', '<', $today->toDateString())
+                    ->count(),
+                'sessions_this_month' => CounselingSession::query()
+                    ->whereHas('client', fn ($q) => $q->where('psychologist_id', $user->id))
+                    ->whereBetween('held_on', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                    ->count(),
+                'closed_cases' => CounselingClient::query()
+                    ->where('psychologist_id', $user->id)
+                    ->where('status', CaseStatus::Closed)
+                    ->count(),
+                'last_session_on' => $lastSession ? Carbon::parse($lastSession)->toDateString() : null,
+            ];
+        }
+
+        return null;
     }
 
     public function update(UpdateStaffRequest $request, User $user)

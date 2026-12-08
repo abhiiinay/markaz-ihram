@@ -33,6 +33,25 @@ class TrainingRecord extends Model
     /** @use HasFactory<TrainingRecordFactory> */
     use HasFactory, SoftDeletes;
 
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        $raw = (string) $value;
+        if (ctype_digit($raw)) {
+            return $this->where('id', (int) $raw)->first();
+        }
+
+        if (preg_match('/^(.+)-(arabic|malayalam|english|arithmetic)$/i', $raw, $matches)) {
+            return $this->where('subject', strtolower($matches[2]))
+                ->whereHas('student', fn ($q) => $q->whereRaw('LOWER(reg_no) = ?', [strtolower($matches[1])]))
+                ->latest('id')
+                ->first();
+        }
+
+        return $this->whereHas('student', fn ($q) => $q->whereRaw('LOWER(reg_no) = ?', [strtolower($raw)]))
+            ->latest('id')
+            ->first();
+    }
+
     /** Long answers about a child: encrypted at rest, so never searched or sorted. */
     public const NARRATIVE_FIELDS = [
         'diagnosis', 'complaints_at_registration',

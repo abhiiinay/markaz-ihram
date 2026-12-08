@@ -99,28 +99,33 @@ test('shows each staff member as a card that opens their details', async () => {
   expect(await screen.findByText('B.Ed')).toBeInTheDocument()
 })
 
-test('shows the headcounts as pills', async () => {
+test('shows the headcounts as summary cards and status options', async () => {
   renderAt('/staff')
 
-  const pills = await screen.findByRole('group', { name: 'Staff counts' })
-  expect(await within(pills).findByRole('button', { name: /All staff\s*9/ })).toBeInTheDocument()
-  expect(within(pills).getByRole('button', { name: /^Active\s*7/ })).toBeInTheDocument()
-  expect(within(pills).getByRole('button', { name: /^Inactive\s*2/ })).toBeInTheDocument()
-  expect(within(pills).getByRole('button', { name: /Counseling psychologist\s*3/ })).toBeInTheDocument()
-  expect(within(pills).getByRole('button', { name: /Remedial teacher\s*5/ })).toBeInTheDocument()
+  const cards = await screen.findByRole('group', { name: 'Staff counts' })
+  expect(await within(cards).findByRole('button', { name: /9\s*All staff/ })).toBeInTheDocument()
+  expect(within(cards).getByRole('button', { name: /3\s*Counseling psychologists/ })).toBeInTheDocument()
+  expect(within(cards).getByRole('button', { name: /5\s*Remedial teachers/ })).toBeInTheDocument()
+  expect(within(cards).getByRole('button', { name: /2\s*Inactive/ })).toBeInTheDocument()
+  const statusSelect = screen.getByLabelText('Status')
+  expect(within(statusSelect).getByRole('option', { name: 'Active (7)' })).toBeInTheDocument()
+  expect(within(statusSelect).getByRole('option', { name: 'Inactive (2)' })).toBeInTheDocument()
 })
 
-test('filters the list when a pill is pressed, and clears it when pressed again', async () => {
+test('filters the list when a summary card or status is selected', async () => {
   const user = userEvent.setup()
   renderAt('/staff')
   await screen.findByRole('heading', { name: 'Aby Thomas' })
 
-  await user.click(screen.getByRole('button', { name: /^Inactive/ }))
-  expect(listStaff).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'inactive' }))
-  expect(screen.getByRole('button', { name: /^Inactive/ })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: /Counseling psychologists/ }))
+  expect(listStaff).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'psychologist' }))
+  expect(screen.getByRole('button', { name: /Counseling psychologists/ })).toHaveAttribute('aria-pressed', 'true')
 
-  await user.click(screen.getByRole('button', { name: /^Inactive/ }))
-  expect(listStaff).toHaveBeenLastCalledWith(expect.objectContaining({ status: '' }))
+  await user.click(screen.getByRole('button', { name: /Counseling psychologists/ }))
+  expect(listStaff).toHaveBeenLastCalledWith(expect.objectContaining({ role: '' }))
+
+  await user.selectOptions(screen.getByLabelText('Status'), 'inactive')
+  expect(listStaff).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'inactive' }))
 })
 
 // --- Details -----------------------------------------------------------------
@@ -133,7 +138,7 @@ test('shows the full details of a staff member with an Edit button', async () =>
   expect(screen.getByText(/Care Clinic · 2017 – Present/)).toBeInTheDocument()
   expect(screen.getByText('English')).toBeInTheDocument()
   expect(screen.getByText('Male')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Edit/ })).toHaveAttribute('href', '/staff/5/edit')
+  expect(screen.getByRole('link', { name: /Edit/ })).toHaveAttribute('href', '/staff/aby-thomas/edit')
 })
 
 // --- Editing saves only the changes -----------------------------------------------

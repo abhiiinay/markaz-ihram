@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft } from 'lucide-react'
-import { parseId, withSlug } from '@/lib/slug'
+import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react'
+import { useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors, type Role, type User } from '@/lib/api'
+import { calculateAge, todayInIndia } from '@/lib/dates'
 import { roleLabels, staffGenderLabels } from '@/lib/auth'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import FormField, { selectClass } from '@/components/FormField'
 import FormSection from '@/components/FormSection'
 import { ErrorNotice } from '@/components/Notice'
@@ -34,7 +36,9 @@ const emptyValues = (role: Role | undefined): StaffFormValues => ({
   name: '',
   email: '',
   phone: '',
+  address: '',
   gender: '',
+  dob: '',
   role: role as Role,
   designation: '',
   rci_crr_no: '',
@@ -49,7 +53,9 @@ function valuesFromStaff(staff: User): StaffFormValues {
     name: staff.name,
     email: staff.email,
     phone: staff.phone ?? '',
+    address: staff.address ?? '',
     gender: staff.gender ?? '',
+    dob: staff.dob ?? '',
     role: staff.role,
     designation: staff.designation ?? '',
     rci_crr_no: staff.rci_crr_no ?? '',
@@ -66,15 +72,15 @@ function valuesFromStaff(staff: User): StaffFormValues {
 /** Add a psychologist or a teacher (/staff/new/:type) or edit anyone (/staff/:id/edit). */
 export default function StaffFormPage() {
   const params = useParams()
-  // A new key gives each type, and each person, a fresh form.
-  // Keyed by the id alone: the name part of the address is filled in after loading and must not reset the form.
-  return <StaffFormLoader key={params.type ?? String(parseId(params.id))} />
+  return <StaffFormLoader key={params.type ?? (params.id ? 'edit' : 'new')} />
 }
 
 function StaffFormLoader() {
   const params = useParams()
   const newRole = roleFromType(params.type)
-  const id = params.id ? parseId(params.id) : null
+  const canonicalSlugRef = useRef<string | null>(null)
+  const routeKey = useRouteKey(params.id, canonicalSlugRef)
+  const id = params.id ? routeKey : null
 
   const staff = useQuery({
     queryKey: ['staff', 'detail', id],
@@ -83,6 +89,8 @@ function StaffFormLoader() {
     // The form is filled once from the saved account; it must not change under the admin's hands.
     refetchOnWindowFocus: false,
   })
+
+  canonicalSlugRef.current = staff.data ? (staff.data.slug ?? withSlug(staff.data.id, staff.data.name)) : null
 
   if (id === null) {
     return newRole ? <StaffForm saved={null} role={newRole} /> : <Navigate to="/staff/new" replace />
@@ -95,7 +103,7 @@ function StaffFormLoader() {
 function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
   const isNew = saved === null
   usePageTitle(isNew ? `Add ${roleLabels[role].toLowerCase()}` : `Edit ${saved.name}`)
-  useCanonicalPath(saved ? `/staff/${withSlug(saved.id, saved.name)}/edit` : null)
+  useCanonicalPath(saved ? `/staff/${saved.slug ?? withSlug(saved.id, saved.name)}/edit` : null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const location = useLocation()
@@ -177,7 +185,7 @@ function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
   const backTo = isNew ? '/staff' : `/staff/${saved.id}`
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="space-y-5">
       <div>
         <Link to={backTo} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
           <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -187,7 +195,9 @@ function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
           {isNew ? `Add ${roleLabels[role].toLowerCase()}` : `Edit ${saved.name}`}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {isNew ? roleLabels[role] : `${roleLabels[role]} · only the fields you change are saved`}
+          {isNew
+            ? `New staff account · ${roleLabels[role]}`
+            : `${roleLabels[role]} · only the fields you change are saved`}
         </p>
       </div>
 
@@ -195,99 +205,180 @@ function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
 
       <form
         noValidate
-        className="space-y-5"
+        className="grid items-start gap-6 lg:grid-cols-[1fr_300px]"
         onSubmit={form.handleSubmit((values) => {
           setError(null)
           if (!isNew && !hasChanges) return setError('You have not changed anything.')
           save.mutate(values)
         })}
       >
-        {/* 1. Photo first, then the details in the order people expect to fill them. */}
-        <PhotoField
-          name={nameValue}
-          currentUrl={saved?.photo_url ?? null}
-          file={photoFile}
-          removed={photoRemoved}
-          onFile={setPhotoFile}
-          onRemove={setPhotoRemoved}
-        />
-
-        <FormSection title="Basic details">
-          <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
-            <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
-              <Input id="name" autoComplete="name" {...form.register('name')} />
+        <div className="space-y-5">
+          <FormSection title="Basic details">
+            <div className="grid gap-4 sm:grid-cols-[1fr_10rem_11rem]">
+              <FormField label="Full name" htmlFor="name" error={errors.name?.message}>
+                <Input id="name" autoComplete="name" {...form.register('name')} />
+              </FormField>
+              <FormField
+                label="Gender"
+                htmlFor="gender"
+                error={errors.gender?.message}
+                hint={profileRequired ? undefined : 'Optional'}
+              >
+                <select id="gender" className={selectClass} {...form.register('gender')}>
+                  <option value="">Choose…</option>
+                  {(Object.keys(staffGenderLabels) as (keyof typeof staffGenderLabels)[]).map((g) => (
+                    <option key={g} value={g}>
+                      {staffGenderLabels[g]}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Date of birth" htmlFor="dob" error={errors.dob?.message}>
+                <Input id="dob" type="date" max={todayInIndia()} {...form.register('dob')} />
+              </FormField>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-[11rem_10rem_1fr]">
+              <StaffAgeField control={form.control} />
+              <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits">
+                <Input id="phone" inputMode="numeric" autoComplete="tel" {...form.register('phone')} />
+              </FormField>
+              <FormField
+                label="Email"
+                htmlFor="email"
+                error={errors.email?.message}
+                hint={isNew ? 'Their sign-in link is sent here' : undefined}
+              >
+                <Input id="email" type="email" autoComplete="email" {...form.register('email')} />
+              </FormField>
+            </div>
+            <FormField label="Address" htmlFor="address" error={errors.address?.message}>
+              <Textarea id="address" rows={2} autoComplete="street-address" {...form.register('address')} />
             </FormField>
-            <FormField
-              label="Gender"
-              htmlFor="gender"
-              error={errors.gender?.message}
-              hint={profileRequired ? undefined : 'Optional'}
-            >
-              <select id="gender" className={selectClass} {...form.register('gender')}>
-                <option value="">Choose…</option>
-                {(Object.keys(staffGenderLabels) as (keyof typeof staffGenderLabels)[]).map((g) => (
-                  <option key={g} value={g}>
-                    {staffGenderLabels[g]}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Email" htmlFor="email" error={errors.email?.message}>
-              <Input id="email" type="email" autoComplete="email" {...form.register('email')} />
-            </FormField>
-            <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits">
-              <Input id="phone" inputMode="numeric" autoComplete="tel" {...form.register('phone')} />
-            </FormField>
-          </div>
-        </FormSection>
+          </FormSection>
 
-        <FormSection title="Professional details">
-          <FormField
-            label="Designation"
-            htmlFor="designation"
-            error={errors.designation?.message}
-            hint={designationExample[role]}
-          >
-            <Input id="designation" {...form.register('designation')} />
-          </FormField>
-          {role === 'psychologist' && (
-            <FormField
-              label="Rehabilitation Council of India (RCI) CRR No"
-              htmlFor="rci_crr_no"
-              error={errors.rci_crr_no?.message}
-              hint="Optional"
-            >
-              <Input id="rci_crr_no" autoComplete="off" {...form.register('rci_crr_no')} />
-            </FormField>
-          )}
-        </FormSection>
+          <FormSection title="Professional details">
+            <div className={role === 'psychologist' ? 'grid gap-4 sm:grid-cols-2' : ''}>
+              <FormField
+                label="Designation"
+                htmlFor="designation"
+                error={errors.designation?.message}
+                hint={designationExample[role]}
+              >
+                <Input id="designation" {...form.register('designation')} />
+              </FormField>
+              {role === 'psychologist' && (
+                <FormField
+                  label="Rehabilitation Council of India (RCI) CRR No"
+                  htmlFor="rci_crr_no"
+                  error={errors.rci_crr_no?.message}
+                  hint="Optional"
+                >
+                  <Input id="rci_crr_no" autoComplete="off" {...form.register('rci_crr_no')} />
+                </FormField>
+              )}
+            </div>
+          </FormSection>
 
-        <QualificationsField form={form} required={profileRequired} />
-        <WorkHistoryField form={form} />
-        <LanguagesField form={form} required={profileRequired} />
-
-        {isNew && (
-          <p className="text-sm text-muted-foreground">
-            You never set a staff password. When you save, they get an email with a link to choose their own.
-          </p>
-        )}
-
-        <div className="sticky bottom-16 z-10 -mx-1 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 p-3 backdrop-blur md:bottom-0">
-          <Button type="submit" size="lg" disabled={save.isPending || (!isNew && !hasChanges)}>
-            {save.isPending ? 'Saving…' : isNew ? 'Create account' : 'Save changes'}
-          </Button>
-          <Link to={backTo} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-            Cancel
-          </Link>
-          {!isNew && (
-            <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-              {hasChanges ? `Changed: ${describeChanges(changes, photoChanged)}` : 'No changes yet'}
-            </span>
-          )}
+          <QualificationsField form={form} required={profileRequired} />
+          <WorkHistoryField form={form} />
+          <LanguagesField form={form} required={profileRequired} />
         </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+          <PhotoField
+            name={nameValue}
+            currentUrl={saved?.photo_url ?? null}
+            file={photoFile}
+            removed={photoRemoved}
+            onFile={setPhotoFile}
+            onRemove={setPhotoRemoved}
+          />
+
+          <BeforeYouSaveCard control={form.control} profileRequired={profileRequired} />
+
+          <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+            {isNew ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                You never set a staff password. When you save, they get an email with a link to choose their own.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {hasChanges ? `Changed: ${describeChanges(changes, photoChanged)}` : 'No changes yet'}
+              </p>
+            )}
+            <Button type="submit" size="lg" className="w-full" disabled={save.isPending || (!isNew && !hasChanges)}>
+              <CheckCircle2 aria-hidden="true" />
+              {save.isPending ? 'Saving…' : isNew ? 'Create account' : 'Save changes'}
+            </Button>
+            <Link to={backTo} className={buttonVariants({ variant: 'ghost', size: 'lg', className: 'w-full' })}>
+              Cancel
+            </Link>
+          </div>
+        </aside>
       </form>
     </div>
+  )
+}
+
+/** Live checklist in the right sidebar showing required fields before saving. */
+function BeforeYouSaveCard({
+  control,
+  profileRequired,
+}: {
+  control: ReturnType<typeof useForm<StaffFormValues>>['control']
+  profileRequired: boolean
+}) {
+  const [name, gender, email, phone, qualifications, languages] = useWatch({
+    control,
+    name: ['name', 'gender', 'email', 'phone', 'qualifications', 'languages'],
+  })
+
+  const items = [
+    { label: 'Full name', done: Boolean(name?.trim()) },
+    ...(profileRequired ? [{ label: 'Gender', done: Boolean(gender) }] : []),
+    { label: 'Email', done: Boolean(email?.trim()) },
+    { label: 'Phone', done: /^\d{10}$/.test(phone?.trim() ?? '') },
+    ...(profileRequired
+      ? [
+          { label: 'At least one qualification', done: (qualifications?.length ?? 0) > 0 },
+          { label: 'At least one language', done: (languages?.length ?? 0) > 0 },
+        ]
+      : []),
+  ]
+
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 className="text-sm font-semibold">Before you save</h2>
+      <ul className="space-y-2 text-xs">
+        {items.map((item) => (
+          <li key={item.label} className="flex items-center gap-2">
+            {item.done ? (
+              <CheckCircle2 className="size-4 shrink-0 text-green-600" aria-hidden="true" />
+            ) : (
+              <Circle className="size-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+            )}
+            <span className={item.done ? 'text-foreground' : 'text-muted-foreground'}>{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Live read-only age column computed from Date of birth. */
+function StaffAgeField({ control }: { control: ReturnType<typeof useForm<StaffFormValues>>['control'] }) {
+  const dob = useWatch({ control, name: 'dob' })
+  const age = calculateAge(dob)
+  return (
+    <FormField label="Age" htmlFor="staff-age">
+      <Input
+        id="staff-age"
+        value={age !== null ? `${age} years` : 'Worked out from date of birth'}
+        readOnly
+        disabled
+        tabIndex={-1}
+        className="bg-muted/50 text-xs"
+      />
+    </FormField>
   )
 }

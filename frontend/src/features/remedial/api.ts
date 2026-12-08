@@ -177,7 +177,7 @@ export async function listAssessments(filters: AssessmentFilters): Promise<Pagin
   return data
 }
 
-export async function getAssessment(id: number): Promise<Assessment> {
+export async function getAssessment(id: number | string): Promise<Assessment> {
   const { data } = await api.get<{ data: Assessment }>(`/api/remedial/assessments/${id}`)
   return data.data
 }
@@ -219,7 +219,7 @@ export async function listTraining(filters: TrainingFilters): Promise<Paginated<
   return data
 }
 
-export async function getTraining(id: number): Promise<Training> {
+export async function getTraining(id: number | string): Promise<Training> {
   const { data } = await api.get<{ data: Training }>(`/api/remedial/training/${id}`)
   return data.data
 }

@@ -21,7 +21,7 @@ class UpdateStaffRequest extends FormRequest
 
     /** The profile fields an edit may change. */
     private const FIELDS = [
-        'name', 'email', 'phone', 'gender', 'role', 'designation', 'rci_crr_no',
+        'name', 'email', 'phone', 'address', 'gender', 'dob', 'role', 'designation', 'rci_crr_no',
         'qualifications', 'work_history', 'languages',
     ];
 
@@ -41,7 +41,11 @@ class UpdateStaffRequest extends FormRequest
         $current = collect(self::FIELDS)
             ->reject(fn (string $field) => in_array($field, $this->sent, true))
             ->mapWithKeys(fn (string $field) => [
-                $field => $user->{$field} instanceof \BackedEnum ? $user->{$field}->value : $user->{$field},
+                $field => match (true) {
+                    $user->{$field} instanceof \BackedEnum => $user->{$field}->value,
+                    $user->{$field} instanceof \DateTimeInterface => $user->{$field}->format('Y-m-d'),
+                    default => $user->{$field},
+                },
             ])
             ->all();
 
@@ -52,6 +56,12 @@ class UpdateStaffRequest extends FormRequest
         }
         if (in_array('phone', $this->sent, true)) {
             $this->merge(['phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null]);
+        }
+        if (in_array('address', $this->sent, true)) {
+            $this->merge(['address' => $this->filled('address') ? trim((string) $this->input('address')) : null]);
+        }
+        if (in_array('dob', $this->sent, true)) {
+            $this->merge(['dob' => $this->filled('dob') ? trim((string) $this->input('dob')) : null]);
         }
     }
 
@@ -76,6 +86,8 @@ class UpdateStaffRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('user'))],
             'phone' => ['nullable', 'digits:10'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'dob' => ['nullable', 'date', 'before_or_equal:today'],
             'role' => ['required', Rule::enum(Role::class)],
             ...$this->profileRules(),
         ];

@@ -81,7 +81,7 @@ export async function listClients(filters: ClientFilters): Promise<Paginated<Cli
   return data
 }
 
-export async function getClient(id: number): Promise<Client> {
+export async function getClient(id: number | string): Promise<Client> {
   const { data } = await api.get<{ data: Client }>(`/api/counseling/clients/${id}`)
   return data.data
 }
@@ -128,7 +128,7 @@ export type SessionInput = {
 }
 
 /** Newest first. */
-export async function listSessions(clientId: number): Promise<CounselingSession[]> {
+export async function listSessions(clientId: number | string): Promise<CounselingSession[]> {
   const { data } = await api.get<{ data: CounselingSession[] }>(`/api/counseling/clients/${clientId}/sessions`)
   return data.data
 }

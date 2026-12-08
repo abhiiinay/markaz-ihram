@@ -46,7 +46,7 @@ test('a flagged subject without training offers to start it', async () => {
   const user = userEvent.setup()
   renderAt('/assessments/11', detailRoutes, stubs)
 
-  await user.click(await screen.findByRole('button', { name: 'Start Arabic training' }))
+  await user.click((await screen.findAllByRole('button', { name: 'Start Arabic training' }))[0])
 
   expect(await screen.findByText('The training record page')).toBeInTheDocument()
   expect(startTraining).toHaveBeenCalledWith(11, 'arabic')

@@ -24,6 +24,8 @@ class StoreStaffRequest extends FormRequest
         $this->merge([
             'email' => Str::lower(trim((string) $this->input('email'))),
             'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
+            'address' => $this->filled('address') ? trim((string) $this->input('address')) : null,
+            'dob' => $this->filled('dob') ? trim((string) $this->input('dob')) : null,
         ]);
     }
 
@@ -33,6 +35,8 @@ class StoreStaffRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'phone' => ['nullable', 'digits:10'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'dob' => ['nullable', 'date', 'before_or_equal:today'],
             'role' => ['required', Rule::enum(Role::class)],
             ...$this->profileRules(),
         ];

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ArrowLeft } from 'lucide-react'
-import { parseId, withSlug } from '@/lib/slug'
+import { useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
@@ -34,7 +34,8 @@ const quickPicks = [
  */
 export default function SessionFormPage() {
   const params = useParams()
-  const clientId = parseId(params.id)
+  const canonicalSlugRef = useRef<string | null>(null)
+  const clientId = useRouteKey(params.id, canonicalSlugRef)
   const sessionId = params.sessionId ? Number(params.sessionId) : null
   const location = useLocation()
   const navigate = useNavigate()
@@ -46,10 +47,12 @@ export default function SessionFormPage() {
   const client = useQuery({ queryKey: ['counseling', 'client', clientId], queryFn: () => getClient(clientId) })
   const sessions = useQuery({ queryKey: ['counseling', 'sessions', clientId], queryFn: () => listSessions(clientId) })
 
-  usePageTitle(client.data ? `${client.data.name} · ${sessionId ? 'Edit session' : 'New session'}` : null)
+  const canonicalSlug = client.data ? withSlug(client.data.id, client.data.file_no) : null
+  canonicalSlugRef.current = canonicalSlug
+  usePageTitle(client.data ? `${client.data.file_no} · ${sessionId ? 'Edit session' : 'New session'}` : null)
   useCanonicalPath(
-    client.data
-      ? `/counseling/${withSlug(clientId, client.data.file_no)}/sessions/${sessionId ? `${sessionId}/edit` : 'new'}`
+    canonicalSlug
+      ? `/counseling/${canonicalSlug}/sessions/${sessionId ? `${sessionId}/edit` : 'new'}`
       : null,
   )
 
@@ -78,7 +81,7 @@ export default function SessionFormPage() {
   return (
     <SessionForm
       key={editing?.id ?? 'new'}
-      clientId={clientId}
+      clientId={client.data.id}
       clientName={client.data.name}
       fileNo={client.data.file_no}
       psychologist={client.data.psychologist.name}

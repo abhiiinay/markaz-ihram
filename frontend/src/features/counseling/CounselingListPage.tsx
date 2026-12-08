@@ -6,6 +6,7 @@ import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
+import { withSlug } from '@/lib/slug'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { selectClass } from '@/components/FormField'
@@ -166,7 +167,7 @@ export default function CounselingListPage() {
                   <tr key={client.id} className="transition-colors hover:bg-accent/35">
                     <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">{client.file_no}</td>
                     <td className="px-4 py-3">
-                      <Link to={`/counseling/${client.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                      <Link to={`/counseling/${withSlug(client.id, client.file_no)}`} className="font-medium text-foreground hover:text-primary hover:underline">
                         {client.name}
                       </Link>
                       <div className="text-xs text-muted-foreground">

@@ -38,6 +38,15 @@ class CounselingClient extends Model
     /** @use HasFactory<CounselingClientFactory> */
     use HasFactory, SoftDeletes;
 
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if (ctype_digit((string) $value)) {
+            return $this->where('id', (int) $value)->first();
+        }
+
+        return $this->whereRaw('LOWER(file_no) = ?', [strtolower((string) $value)])->first();
+    }
+
     /** Long clinical answers: encrypted at rest, so never searched or sorted. */
     public const NARRATIVE_FIELDS = [
         'family_mental_illness_history',

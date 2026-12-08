@@ -15,6 +15,7 @@ vi.mock('./api', () => ({
   sendStaffPasswordReset: vi.fn(),
   uploadStaffPhoto: vi.fn(),
   deleteStaffPhoto: vi.fn(),
+  getStaffCounts: vi.fn().mockResolvedValue({ total: 4, active: 4, inactive: 0, roles: { admin: 0, psychologist: 2, teacher: 2 } }),
 }))
 
 vi.mock('@/lib/auth', async (importOriginal) => ({
@@ -173,7 +174,9 @@ test('creates a psychologist with the role set automatically', async () => {
     name: 'Fathima Rahman',
     email: 'fathima@markaz.test',
     phone: null,
+    address: null,
     gender: 'female',
+    dob: null,
     role: 'psychologist',
     designation: 'Counseling Psychologist',
     rci_crr_no: 'A12345',

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, Mail, Pencil, Phone, Plus, Search, Trash2, Users } from 'lucide-react'
+import { BookOpen, Clock, LayoutGrid, List, Mail, MessageSquare, Pencil, Phone, Plus, Search, Trash2, UserX, Users } from 'lucide-react'
 import { usePageTitle } from '@/lib/pageTitle'
-import { getErrorMessage, type Role, type User } from '@/lib/api'
+import { getErrorMessage, type User } from '@/lib/api'
 import { roleLabels, staffGenderLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { withSlug } from '@/lib/slug'
 import Avatar from '@/components/Avatar'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import StatusPill from '@/components/StatusPill'
@@ -15,17 +16,19 @@ import { Input } from '@/components/ui/input'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
 import { deleteStaff, getStaffCounts, listStaff, setStaffActive, type StaffFilters } from './api'
 
-const roles = Object.keys(roleLabels) as Role[]
-
-/** A filter chip with a headcount, such as "Active 8". Pressing it again clears the filter. */
-function CountPill({
-  label,
+/** Summary KPI card acting as a quick filter for the staff list. */
+function CountCard({
+  icon,
   count,
+  label,
+  subtext,
   selected,
   onClick,
 }: {
-  label: string
+  icon: React.ReactNode
   count: number | undefined
+  label: string
+  subtext: string
   selected: boolean
   onClick: () => void
 }) {
@@ -35,20 +38,22 @@ function CountPill({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors',
-        selected
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'bg-background text-foreground hover:bg-muted',
+        'flex items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 text-left shadow-xs transition-colors',
+        selected ? 'border-primary ring-1 ring-primary/20' : 'hover:border-primary/40',
       )}
     >
-      {label}
       <span
         className={cn(
-          'min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums',
-          selected ? 'bg-primary-foreground/20' : 'bg-muted text-muted-foreground',
+          'flex size-10 shrink-0 items-center justify-center rounded-lg',
+          selected ? 'bg-accent text-primary' : 'bg-muted/60 text-muted-foreground',
         )}
       >
-        {count ?? '–'}
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-xl font-bold leading-tight tabular-nums">{count ?? '–'}</span>
+        <span className="block truncate text-xs font-semibold text-foreground">{label}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{subtext}</span>
       </span>
     </button>
   )
@@ -67,6 +72,8 @@ export default function StaffListPage() {
   const [deactivating, setDeactivating] = useState<User | null>(null)
   const [deleting, setDeleting] = useState<User | null>(null)
   const [filters, setFilters] = useState<StaffFilters>({ q: '', status: '', role: '', page: 1 })
+  const [sortBy, setSortBy] = useState<'name_asc' | 'name_desc' | 'role'>('name_asc')
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
 
   // Search as you type, after a short pause.
   useEffect(() => {
@@ -108,10 +115,11 @@ export default function StaffListPage() {
     toggle.mutate({ user, active: true })
   }
 
-  const setStatus = (status: StaffFilters['status']) =>
-    setFilters((f) => ({ ...f, status: f.status === status ? '' : status, page: 1 }))
-  const setRole = (role: StaffFilters['role']) =>
-    setFilters((f) => ({ ...f, role: f.role === role ? '' : role, page: 1 }))
+  const sortedUsers = [...(staff.data?.data ?? [])].sort((a, b) => {
+    if (sortBy === 'name_desc') return b.name.localeCompare(a.name)
+    if (sortBy === 'role') return roleLabels[a.role].localeCompare(roleLabels[b.role]) || a.name.localeCompare(b.name)
+    return a.name.localeCompare(b.name)
+  })
 
   return (
     <div className="space-y-4">
@@ -158,56 +166,133 @@ export default function StaffListPage() {
       {noticeMessage && <SuccessNotice>{noticeMessage}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <div className="space-y-3 rounded-xl border bg-card p-3.5 shadow-xs">
-        <div className="space-y-2" aria-label="Staff counts" role="group">
-          <div className="flex flex-wrap gap-2">
-            <CountPill
-              label="All staff"
-              count={counts.data?.total}
-              selected={filters.status === '' && filters.role === ''}
-              onClick={() => setFilters((f) => ({ ...f, status: '', role: '', page: 1 }))}
-            />
-            <CountPill
-              label="Active"
-              count={counts.data?.active}
-              selected={filters.status === 'active'}
-              onClick={() => setStatus('active')}
-            />
-            <CountPill
-              label="Inactive"
-              count={counts.data?.inactive}
-              selected={filters.status === 'inactive'}
-              onClick={() => setStatus('inactive')}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {roles.map((role) => (
-              <CountPill
-                key={role}
-                label={roleLabels[role]}
-                count={counts.data?.roles[role]}
-                selected={filters.role === role}
-                onClick={() => setRole(role)}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            placeholder="Search name, email or phone"
-            aria-label="Search staff"
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Staff counts" role="group">
+        <CountCard
+          icon={<Users className="size-5" aria-hidden="true" />}
+          count={counts.data?.total}
+          label="All staff"
+          subtext={`${counts.data?.active ?? 0} active · ${counts.data?.inactive ?? 0} inactive`}
+          selected={filters.role === '' && filters.status === ''}
+          onClick={() => setFilters((f) => ({ ...f, role: '', status: '', page: 1 }))}
+        />
+        <CountCard
+          icon={<MessageSquare className="size-5" aria-hidden="true" />}
+          count={counts.data?.roles.psychologist}
+          label="Counseling psychologists"
+          subtext="Psychologists"
+          selected={filters.role === 'psychologist'}
+          onClick={() =>
+            setFilters((f) => ({
+              ...f,
+              role: f.role === 'psychologist' ? '' : 'psychologist',
+              status: '',
+              page: 1,
+            }))
+          }
+        />
+        <CountCard
+          icon={<BookOpen className="size-5" aria-hidden="true" />}
+          count={counts.data?.roles.teacher}
+          label="Remedial teachers"
+          subtext="Teachers"
+          selected={filters.role === 'teacher'}
+          onClick={() =>
+            setFilters((f) => ({
+              ...f,
+              role: f.role === 'teacher' ? '' : 'teacher',
+              status: '',
+              page: 1,
+            }))
+          }
+        />
+        <CountCard
+          icon={<UserX className="size-5" aria-hidden="true" />}
+          count={counts.data?.inactive}
+          label="Inactive"
+          subtext={counts.data?.inactive === 0 ? 'Nobody deactivated' : 'Deactivated accounts'}
+          selected={filters.status === 'inactive' && filters.role === ''}
+          onClick={() =>
+            setFilters((f) => ({
+              ...f,
+              status: f.status === 'inactive' ? '' : 'inactive',
+              role: '',
+              page: 1,
+            }))
+          }
+        />
       </div>
+
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-card p-3 shadow-xs">
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              placeholder="Search name, email or phone"
+              aria-label="Search staff"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <label className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-sm">
+            <span className="text-muted-foreground">Status</span>
+            <select
+              aria-label="Status"
+              className="bg-transparent font-medium outline-none"
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as StaffFilters['status'], page: 1 }))}
+            >
+              <option value="">All ({counts.data?.total ?? '–'})</option>
+              <option value="active">Active ({counts.data?.active ?? '–'})</option>
+              <option value="inactive">Inactive ({counts.data?.inactive ?? '–'})</option>
+            </select>
+          </label>
+
+          <label className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-sm">
+            <span className="text-muted-foreground">Sort</span>
+            <select
+              aria-label="Sort"
+              className="bg-transparent font-medium outline-none"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            >
+              <option value="name_asc">Name A–Z</option>
+              <option value="name_desc">Name Z–A</option>
+              <option value="role">Role</option>
+            </select>
+          </label>
+
+          <div className="inline-flex items-center rounded-lg border bg-background p-0.5" role="group" aria-label="View mode">
+            <button
+              type="button"
+              aria-label="Grid view"
+              aria-pressed={viewMode === 'grid'}
+              onClick={() => setViewMode('grid')}
+              className={cn(
+                'inline-flex size-8 items-center justify-center rounded-md transition-colors',
+                viewMode === 'grid' ? 'bg-accent text-primary' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <LayoutGrid className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="List view"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+              className={cn(
+                'inline-flex size-8 items-center justify-center rounded-md transition-colors',
+                viewMode === 'list' ? 'bg-accent text-primary' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <List className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
       {staff.isPending ? (
         <p className="text-muted-foreground">Loading…</p>
@@ -215,13 +300,13 @@ export default function StaffListPage() {
         <ErrorNotice>{getErrorMessage(staff.error)}</ErrorNotice>
       ) : (
         <>
-          {staff.data.data.length === 0 ? (
+          {sortedUsers.length === 0 ? (
             <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
               No staff match these filters.
             </p>
-          ) : (
+          ) : viewMode === 'grid' ? (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-4">
-              {staff.data.data.map((user) => (
+              {sortedUsers.map((user) => (
                 <li key={user.id}>
                   <StaffCard
                     user={user}
@@ -236,6 +321,70 @@ export default function StaffListPage() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <div className="divide-y rounded-xl border bg-card shadow-xs">
+              {sortedUsers.map((user) => {
+                const isSelf = user.id === me.data?.id
+                return (
+                  <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar name={user.name} photoUrl={user.photo_url} className="size-10" />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/staff/${user.slug ?? withSlug(user.id, user.name)}`}
+                            className="font-medium hover:text-primary hover:underline"
+                          >
+                            {user.name}
+                          </Link>
+                          <StatusPill active={user.is_active} />
+                        </div>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {roleLabels[user.role]}
+                          {user.designation ? ` · ${user.designation}` : ''} · {user.email}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        to={`/staff/${user.slug ?? withSlug(user.id, user.name)}/edit`}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        <Pencil aria-hidden="true" />
+                        Edit
+                      </Link>
+                      {!isSelf && (
+                        <>
+                          <Button
+                            type="button"
+                            variant={user.is_active ? 'destructive' : 'outline'}
+                            size="sm"
+                            disabled={toggle.isPending || remove.isPending}
+                            onClick={() => changeStatus(user)}
+                          >
+                            {user.is_active ? 'Deactivate' : 'Activate'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={toggle.isPending || remove.isPending}
+                            aria-label={`Delete ${user.name}`}
+                            onClick={() => {
+                              setError(null)
+                              setDeleting(user)
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           )}
 
           <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -307,7 +456,7 @@ function StaffCard({
         />
         <h2 className="w-full truncate font-semibold leading-tight">
           <Link
-            to={`/staff/${user.id}`}
+            to={`/staff/${user.slug ?? withSlug(user.id, user.name)}`}
             className="outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
           >
             {user.name}
@@ -342,7 +491,7 @@ function StaffCard({
 
       <div className="relative z-10 mt-auto flex gap-2 border-t p-3">
         <Link
-          to={`/staff/${user.id}/edit`}
+          to={`/staff/${user.slug ?? withSlug(user.id, user.name)}/edit`}
           aria-label={`Edit ${user.name}`}
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-1')}
         >

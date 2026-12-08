@@ -1,4 +1,5 @@
 import { api, type Job, type Paginated, type Qualification, type Role, type StaffGender, type User } from '@/lib/api'
+import type { ActivityLine } from '@/features/activity/api'
 
 export type StaffFilters = {
   q: string
@@ -11,7 +12,9 @@ export type StaffInput = {
   name: string
   email: string
   phone: string | null
+  address: string | null
   gender: StaffGender | null
+  dob: string | null
   role: Role
   designation: string | null
   rci_crr_no: string | null
@@ -39,9 +42,40 @@ export async function listStaff(filters: StaffFilters): Promise<Paginated<User>>
   return data
 }
 
-export async function getStaff(id: number): Promise<User> {
-  const { data } = await api.get<{ data: User }>(`/api/users/${id}`)
-  return data.data
+export type StaffWorkload =
+  | {
+      role: 'teacher'
+      students: number
+      in_training: number
+      waiting_to_start: number
+      completed_this_month: number
+      last_diary_entry_on: string | null
+    }
+  | {
+      role: 'psychologist'
+      active_clients: number
+      overdue_followups: number
+      sessions_this_month: number
+      closed_cases: number
+      last_session_on: string | null
+    }
+
+export type StaffProfile = User & {
+  workload?: StaffWorkload | null
+  recent_activity?: ActivityLine[]
+}
+
+export async function getStaff(id: number | string): Promise<StaffProfile> {
+  const { data } = await api.get<{
+    data: User
+    workload?: StaffWorkload | null
+    recent_activity?: ActivityLine[]
+  }>(`/api/users/${id}`)
+  return {
+    ...data.data,
+    workload: data.workload ?? null,
+    recent_activity: data.recent_activity ?? [],
+  }
 }
 
 export async function createStaff(input: StaffInput): Promise<User> {

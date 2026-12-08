@@ -2,13 +2,13 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
-import { ArrowLeft, Download, Trash2 } from 'lucide-react'
-import { parseId, withSlug } from '@/lib/slug'
+import { ArrowLeft, CheckCircle2, Download, Flag, Printer, Trash2 } from 'lucide-react'
+import { useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
-import { formatDate } from '@/lib/dates'
+import { formatDate, todayInIndia } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -24,6 +24,7 @@ import NarrativeForm, { type FieldDef } from './NarrativeForm'
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad'
 import Signatures, { textToSignatureBlob } from './Signatures'
 import { isLanguage, subjectLabels } from './options'
+import { downloadTrainingPdf } from './trainingPdf'
 
 const registrationFields = (language: boolean): FieldDef[] => [
   { name: 'started_on', label: 'Date of admission', date: true },
@@ -54,7 +55,8 @@ const closingFields = (language: boolean): FieldDef[] => [
 
 /** One training record (/training/:id): the paper Training Record, filled in on screen. */
 export default function TrainingPage() {
-  const id = parseId(useParams().id)
+  const canonicalSlugRef = useRef<string | null>(null)
+  const id = useRouteKey(useParams().id, canonicalSlugRef)
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -84,7 +86,7 @@ export default function TrainingPage() {
   }
 
   const complete = useMutation({
-    mutationFn: (payload?: { signer_name: string; signature: Blob }) => completeTraining(id, payload),
+    mutationFn: (payload?: { signer_name: string; signature: Blob }) => completeTraining(query.data?.id ?? Number(id), payload),
     onSuccess: (training) => {
       changed(training)
       setAcceptOpen(false)
@@ -119,7 +121,7 @@ export default function TrainingPage() {
   }
 
   const reopen = useMutation({
-    mutationFn: () => reopenTraining(id),
+    mutationFn: () => reopenTraining(query.data?.id ?? Number(id)),
     onSuccess: (training) => {
       changed(training)
       setNotice('Training reopened.')
@@ -128,7 +130,7 @@ export default function TrainingPage() {
   })
 
   const discontinue = useMutation({
-    mutationFn: (reason: string) => discontinueTraining(id, reason),
+    mutationFn: (reason: string) => discontinueTraining(query.data?.id ?? Number(id), reason),
     onSuccess: (training) => {
       changed(training)
       setDiscontinuing(false)
@@ -138,7 +140,7 @@ export default function TrainingPage() {
   })
 
   const remove = useMutation({
-    mutationFn: (reason: string) => deleteTraining(id, reason),
+    mutationFn: (reason: string) => deleteTraining(query.data?.id ?? Number(id), reason),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['remedial'] })
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
@@ -147,8 +149,10 @@ export default function TrainingPage() {
     onError: (e) => setError(getErrorMessage(e)),
   })
 
-  usePageTitle(query.data ? `${query.data.student.name} · ${subjectLabels[query.data.subject]}` : null)
-  useCanonicalPath(query.data ? `/training/${withSlug(id, query.data.student.reg_no)}` : null)
+  const canonicalSlug = query.data ? withSlug(query.data.id, `${query.data.student.reg_no}-${query.data.subject}`) : null
+  canonicalSlugRef.current = canonicalSlug
+  usePageTitle(query.data ? `${query.data.student.reg_no} · ${subjectLabels[query.data.subject]}` : null)
+  useCanonicalPath(canonicalSlug ? `/training/${canonicalSlug}` : null)
 
   if (query.isPending) return <p className="text-muted-foreground">Loading…</p>
   if (query.isError) return <ErrorNotice>{getErrorMessage(query.error)}</ErrorNotice>
@@ -160,140 +164,278 @@ export default function TrainingPage() {
   const readOnly = isReview || isCompleted || isDiscontinued
   const language = isLanguage(training.subject)
 
+  const initials =
+    training.student.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('') || 'S'
+
+  const today = todayInIndia()
+  const diaryCount = training.days.length
+  const lastEntryDate = diaryCount > 0 ? training.days[diaryCount - 1].entry_date : null
+  const writtenToday = training.days.some((d) => d.entry_date === today)
+  const registrationSaved = Boolean(
+    training.diagnosis ||
+      training.complaints_at_registration ||
+      training.therapies_administered ||
+      training.improvements ||
+      training.baseline_reading ||
+      training.baseline_copying ||
+      training.baseline_writing ||
+      training.baseline_notes,
+  )
+  const summarySaved = Boolean(
+    training.final_reading ||
+      training.final_copying ||
+      training.final_writing ||
+      training.final_notes ||
+      training.remarks ||
+      training.parent_feedback,
+  )
+  const signedCount = Number(Boolean(training.signatures.remediator)) + Number(Boolean(training.signatures.parent))
+
+  const tocItems = [
+    { id: 'section-registration', step: 1, label: 'Registration', status: registrationSaved ? 'Saved' : 'Not started' },
+    { id: 'section-diary', step: 2, label: 'Therapeutic diary', status: `${diaryCount} ${diaryCount === 1 ? 'day' : 'days'}` },
+    { id: 'section-summary', step: 3, label: 'Summary and final report', status: summarySaved ? 'Saved' : 'Not started' },
+    { id: 'section-signatures', step: 4, label: 'Signatures', status: `${signedCount} of 2` },
+    ...(!readOnly ? [{ id: 'section-finish', step: 5, label: 'Finish the training', status: '' }] : []),
+  ]
+
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <Link to="/training" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Training
-      </Link>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link to="/training" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Training
+        </Link>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" aria-label="Download PDF" onClick={() => downloadTrainingPdf(training)}>
+            <Download aria-hidden="true" />
+            Save
+          </Button>
+          <Link to={`/training/${training.id}/print`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Printer aria-hidden="true" />
+            Print
+          </Link>
+        </div>
+      </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <section className="flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{training.student.name}</h1>
-            <SubjectPill subject={training.subject} />
-            <TrainingStatusPill status={training.status} />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            <span className="font-mono text-xs">{training.student.reg_no}</span>
-            {training.teacher && ` · Teacher: ${training.teacher.name}`} · Started {formatDate(training.started_on)}
-            {training.completed_at && ` · Completed ${formatDateTime(training.completed_at)}`}
-          </p>
-          <Link to={`/assessments/${training.assessment_id}`} className="inline-block text-sm text-primary hover:underline">
-            View the assessment
-          </Link>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/training/${training.id}/print`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-            <Download aria-hidden="true" />
-            Save as PDF
-          </Link>
-          {isAdmin && (
-            <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
-              <Trash2 aria-hidden="true" />
-              Delete
-            </Button>
-          )}
-        </div>
-      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[290px_1fr]">
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-start gap-3.5">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-base font-semibold text-primary">
+                {initials}
+              </span>
+              <div className="min-w-0 space-y-1">
+                <h1 className="text-lg font-semibold leading-tight tracking-tight">{training.student.name}</h1>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <SubjectPill subject={training.subject} />
+                  <TrainingStatusPill status={training.status} />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-mono">{training.student.reg_no}</span>
+                  {training.teacher && ` · Teacher: ${training.teacher.name}`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Started {formatDate(training.started_on)}
+                  {training.completed_at && ` · Completed ${formatDateTime(training.completed_at)}`}
+                </p>
+              </div>
+            </div>
 
-      {isReview && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-          <span>
-            {isAdmin
-              ? 'Submitted for review. Accept with your signature to complete, or reopen for changes.'
-              : 'Submitted for admin review. Waiting for the admin to accept and sign.'}
-          </span>
-          {isAdmin && (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={complete.isPending || reopen.isPending} onClick={openAdminAccept}>
-                Accept & complete
-              </Button>
-              <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
-                Reopen
-              </Button>
+            <div>
+              <Link to={`/assessments/${training.assessment_id}`} className="inline-block text-xs font-medium text-primary hover:underline">
+                View the assessment <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            <div className={isAdmin ? 'grid grid-cols-2 gap-2' : ''}>
+              <Link
+                to={`/training/${training.id}/print`}
+                className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}
+              >
+                <Download aria-hidden="true" />
+                Save as PDF
+              </Link>
+              {isAdmin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeleting(true)}
+                >
+                  <Trash2 aria-hidden="true" />
+                  Delete
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-2.5">
+            <h2 className="text-sm font-semibold">Today</h2>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {diaryCount > 0 ? (
+                  <>
+                    {diaryCount} {diaryCount === 1 ? 'diary day' : 'diary days'} · last entry{' '}
+                    {lastEntryDate === today ? 'today' : formatDate(lastEntryDate)}
+                  </>
+                ) : (
+                  'No diary entries yet'
+                )}
+              </p>
+              {writtenToday && (
+                <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-primary">
+                  Written today
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-3">
+            <h2 className="text-sm font-semibold">On this page</h2>
+            <nav aria-label="On this page" className="space-y-1">
+              {tocItems.map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-muted/60"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={cn(
+                        'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                        item.step <= 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {item.step}
+                    </span>
+                    <span className="truncate font-medium text-foreground">{item.label}</span>
+                  </span>
+                  {item.status && <span className="shrink-0 text-muted-foreground">{item.status}</span>}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </aside>
+
+        <div className="space-y-6">
+          {isReview && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+              <span>
+                {isAdmin
+                  ? 'Submitted for review. Accept with your signature to complete, or reopen for changes.'
+                  : 'Submitted for admin review. Waiting for the admin to accept and sign.'}
+              </span>
+              {isAdmin && (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" disabled={complete.isPending || reopen.isPending} onClick={openAdminAccept}>
+                    Accept & complete
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
+                    Reopen
+                  </Button>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {isCompleted && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
-          <span>
-            This training is completed, so the diary and reports cannot be changed.
-            {training.signatures.chief_remediator && ` Approved by ${training.signatures.chief_remediator.signer_name}.`}
-            {!isAdmin && ' The admin can reopen it.'}
-          </span>
-          {isAdmin && (
-            <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
-              Reopen
-            </Button>
+          {isCompleted && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+              <span>
+                This training is completed, so the diary and reports cannot be changed.
+                {training.signatures.chief_remediator && ` Approved by ${training.signatures.chief_remediator.signer_name}.`}
+                {!isAdmin && ' The admin can reopen it.'}
+              </span>
+              {isAdmin && (
+                <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
+                  Reopen
+                </Button>
+              )}
+            </div>
           )}
-        </div>
-      )}
 
-      {isDiscontinued && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted p-3 text-sm text-foreground">
-          <span>
-            Discontinued on {formatDateTime(training.discontinued_at) ?? '—'} · Reason: {training.discontinued_reason ?? '—'}
-          </span>
-          {isAdmin && (
-            <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
-              Reopen
-            </Button>
+          {isDiscontinued && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted p-3 text-sm text-foreground">
+              <span>
+                Discontinued on {formatDateTime(training.discontinued_at) ?? '—'} · Reason: {training.discontinued_reason ?? '—'}
+              </span>
+              {isAdmin && (
+                <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => { setError(null); reopen.mutate() }}>
+                  Reopen
+                </Button>
+              )}
+            </div>
           )}
-        </div>
-      )}
 
-      <NarrativeForm
-        training={training}
-        title="Registration"
-        hint="The assessment on the day of registration starts as a copy of the assessment's findings."
-        fields={registrationFields(language)}
-        readOnly={readOnly}
-        onSaved={changed}
-      />
-
-      <Diary training={training} readOnly={readOnly} onChange={changed} />
-
-      <NarrativeForm
-        training={training}
-        title="Summary and final report"
-        fields={closingFields(language)}
-        readOnly={readOnly}
-        onSaved={changed}
-      />
-
-      <Signatures training={training} isAdmin={isAdmin} onChange={changed} />
-
-      {!readOnly && (
-        <section className="space-y-2 rounded-xl border border-dashed p-4 sm:p-5">
-          <h2 className="font-semibold">Finish the training</h2>
-          <p className="text-sm text-muted-foreground">
-            Needs at least one diary day and the post-remedial report. Completing locks the diary and reports; only the admin can reopen them.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="lg"
-              disabled={complete.isPending}
-              onClick={() => {
-                setError(null)
-                if (isAdmin) openAdminAccept()
-                else setConfirming(true)
-              }}
-            >
-              Complete training
-            </Button>
-            <Button type="button" variant="outline" size="lg" onClick={() => { setError(null); setDiscontinuing(true) }}>
-              Discontinue
-            </Button>
+          <div id="section-registration">
+            <NarrativeForm
+              training={training}
+              title="Registration"
+              hint="The assessment on the day of registration starts as a copy of the assessment's findings."
+              fields={registrationFields(language)}
+              readOnly={readOnly}
+              onSaved={changed}
+            />
           </div>
-        </section>
-      )}
+
+          <div id="section-diary">
+            <Diary training={training} readOnly={readOnly} onChange={changed} />
+          </div>
+
+          <div id="section-summary">
+            <NarrativeForm
+              training={training}
+              title="Summary and final report"
+              fields={closingFields(language)}
+              readOnly={readOnly}
+              onSaved={changed}
+            />
+          </div>
+
+          <div id="section-signatures">
+            <Signatures training={training} isAdmin={isAdmin} onChange={changed} />
+          </div>
+
+          {!readOnly && (
+            <section id="section-finish" className="space-y-3 rounded-xl border border-dashed bg-card p-5">
+              <div className="space-y-1">
+                <h2 className="text-sm font-semibold">Finish the training</h2>
+                <p className="text-sm text-muted-foreground">
+                  Needs at least one diary day and the post-remedial report. Completing locks the diary and reports; only the admin can reopen them.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={complete.isPending}
+                  onClick={() => {
+                    setError(null)
+                    if (isAdmin) openAdminAccept()
+                    else setConfirming(true)
+                  }}
+                >
+                  <CheckCircle2 aria-hidden="true" />
+                  Complete training
+                </Button>
+                <Button type="button" variant="outline" size="lg" onClick={() => { setError(null); setDiscontinuing(true) }}>
+                  <Flag aria-hidden="true" />
+                  Discontinue
+                </Button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
 
       <ConfirmDialog
         open={confirming}

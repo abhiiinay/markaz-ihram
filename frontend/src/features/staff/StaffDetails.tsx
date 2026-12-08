@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Mail, Phone } from 'lucide-react'
+import { Mail, MapPin, Phone } from 'lucide-react'
 import type { User } from '@/lib/api'
 import { roleLabels, staffGenderLabels } from '@/lib/auth'
+import { calculateAge, formatDate } from '@/lib/dates'
 
 export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -39,6 +40,11 @@ export default function StaffDetails({ user }: { user: User }) {
       <Section title="Personal and contact">
         <dl className="space-y-2">
           <Row label="Gender">{user.gender ? staffGenderLabels[user.gender] : empty}</Row>
+          <Row label="Date of birth">
+            {user.dob
+              ? `${formatDate(user.dob)}${calculateAge(user.dob) !== null ? ` (${calculateAge(user.dob)} yrs)` : ''}`
+              : empty}
+          </Row>
           <Row label="Email">
             <span className="inline-flex items-center gap-2 break-all">
               <Mail className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -50,6 +56,16 @@ export default function StaffDetails({ user }: { user: User }) {
               <span className="inline-flex items-center gap-2">
                 <Phone className="size-3.5 text-muted-foreground" aria-hidden="true" />
                 {user.phone}
+              </span>
+            ) : (
+              empty
+            )}
+          </Row>
+          <Row label="Address">
+            {user.address ? (
+              <span className="inline-flex items-start gap-2 whitespace-pre-line">
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                {user.address}
               </span>
             ) : (
               empty

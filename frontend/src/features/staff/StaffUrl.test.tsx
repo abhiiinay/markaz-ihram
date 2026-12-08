@@ -68,28 +68,20 @@ test('swaps the number for the name in the address', async () => {
   renderAt('/staff/6')
 
   await screen.findByRole('heading', { name: 'Fathima Rahman' })
-  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/6-fathima-rahman'))
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/fathima-rahman'))
 })
 
 test('opens a record from the address that already has the name', async () => {
-  renderAt('/staff/6-fathima-rahman')
+  renderAt('/staff/fathima-rahman')
 
   await screen.findByRole('heading', { name: 'Fathima Rahman' })
-  expect(getStaff).toHaveBeenCalledWith(6)
-  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/6-fathima-rahman'))
-})
-
-test('the id decides the record, not the words after it', async () => {
-  renderAt('/staff/6-somebody-else')
-
-  await screen.findByRole('heading', { name: 'Fathima Rahman' })
-  expect(getStaff).toHaveBeenCalledWith(6)
-  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/6-fathima-rahman'))
+  expect(getStaff).toHaveBeenCalledWith('fathima-rahman')
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/fathima-rahman'))
 })
 
 test('does the same on the edit page', async () => {
   renderAt('/staff/6/edit')
 
   await screen.findByDisplayValue('Fathima Rahman')
-  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/6-fathima-rahman/edit'))
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/staff/fathima-rahman/edit'))
 })

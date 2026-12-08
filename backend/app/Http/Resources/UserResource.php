@@ -14,10 +14,13 @@ class UserResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'address' => $this->address,
             'gender' => $this->gender,
+            'dob' => $this->dob?->format('Y-m-d'),
             'role' => $this->role,
             'designation' => $this->designation,
             'rci_crr_no' => $this->rci_crr_no,

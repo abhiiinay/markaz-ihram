@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
-import { ArrowLeft, CalendarClock, CheckCircle2, Download, Eye, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
-import { parseId, withSlug } from '@/lib/slug'
+import { ArrowLeft, CalendarClock, CheckCircle2, Download, Eye, Pencil, Plus, Printer, RotateCcw, Trash2, X } from 'lucide-react'
+import { useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
@@ -17,7 +17,8 @@ import { Textarea } from '@/components/ui/textarea'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import ReasonDialog from '@/components/ReasonDialog'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { deleteClient, getClient, rescheduleFollowup, setClientStatus, type Client } from './api'
+import { deleteClient, getClient, listSessions, rescheduleFollowup, setClientStatus, type Client } from './api'
+import { downloadCounselingPdf } from './counselingPdf'
 import { addDays } from './followups'
 import { FamilyTreeView } from './FamilyTree'
 import { FollowupBadge, SessionsSection } from './Sessions'
@@ -119,7 +120,8 @@ function ClientDetailsModal({ client: c, open, onClose }: { client: Client; open
 /** A client's counseling sessions, with their full enrolment details in a top modal. */
 export default function CounselingClientPage() {
   const params = useParams()
-  const id = parseId(params.id)
+  const canonicalSlugRef = useRef<string | null>(null)
+  const id = useRouteKey(params.id, canonicalSlugRef)
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -131,6 +133,7 @@ export default function CounselingClientPage() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [closingCase, setClosingCase] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [savingPdf, setSavingPdf] = useState(false)
   const [rescheduleOpen, setRescheduleOpen] = useState(() => searchParams.get('reschedule') === '1')
   const [followupDate, setFollowupDate] = useState('')
   const [followupReason, setFollowupReason] = useState('')
@@ -141,8 +144,10 @@ export default function CounselingClientPage() {
     queryFn: () => getClient(id),
   })
 
-  usePageTitle(client.data?.name)
-  useCanonicalPath(client.data ? `/counseling/${withSlug(id, client.data.file_no)}` : null)
+  const canonicalSlug = client.data ? withSlug(client.data.id, client.data.file_no) : null
+  canonicalSlugRef.current = canonicalSlug
+  usePageTitle(client.data?.file_no)
+  useCanonicalPath(canonicalSlug ? `/counseling/${canonicalSlug}` : null)
 
   const openReschedule = (currentNext: string | null) => {
     const today = todayInIndia()
@@ -163,7 +168,7 @@ export default function CounselingClientPage() {
   }
 
   const rescheduleMutation = useMutation({
-    mutationFn: (input: { next_followup_on: string; reason?: string }) => rescheduleFollowup(id, input),
+    mutationFn: (input: { next_followup_on: string; reason?: string }) => rescheduleFollowup(client.data?.id ?? Number(id), input),
     onSuccess: async (updated) => {
       queryClient.setQueryData(['counseling', 'client', id], updated)
       await queryClient.invalidateQueries({ queryKey: ['counseling'] })
@@ -180,7 +185,7 @@ export default function CounselingClientPage() {
   })
 
   const statusMutation = useMutation({
-    mutationFn: (status: 'active' | 'closed') => setClientStatus(id, status),
+    mutationFn: (status: 'active' | 'closed') => setClientStatus(client.data?.id ?? Number(id), status),
     onSuccess: async (updated) => {
       queryClient.setQueryData(['counseling', 'client', id], updated)
       await queryClient.invalidateQueries({ queryKey: ['counseling'] })
@@ -193,7 +198,7 @@ export default function CounselingClientPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (reason: string) => deleteClient(id, reason),
+    mutationFn: (reason: string) => deleteClient(client.data?.id ?? Number(id), reason),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['counseling'] })
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
@@ -207,117 +212,248 @@ export default function CounselingClientPage() {
 
   const c = client.data
 
+  const initials = c.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || 'C'
+
+  const nextFollowupDate = c.next_followup_on ? new Date(`${c.next_followup_on}T00:00:00`) : null
+  const followupMonth = nextFollowupDate ? nextFollowupDate.toLocaleDateString('en-US', { month: 'short' }).toUpperCase() : ''
+  const followupDay = nextFollowupDate ? String(nextFollowupDate.getDate()) : ''
+  const followupFull = nextFollowupDate
+    ? nextFollowupDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
+    : ''
+
+  const handleDownloadPdf = async () => {
+    setSavingPdf(true)
+    try {
+      const sessions = await queryClient.fetchQuery({
+        queryKey: ['counseling', 'sessions', c.id],
+        queryFn: () => listSessions(c.id),
+      })
+      downloadCounselingPdf(c, sessions)
+    } catch (e) {
+      setError(getErrorMessage(e))
+    } finally {
+      setSavingPdf(false)
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/counseling" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
           <ArrowLeft className="size-4" aria-hidden="true" />
           Counseling clients
         </Link>
-
-        <div className="mt-2.5 flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs">
-          <div className="flex items-start gap-3.5">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-lg font-semibold text-primary">
-              {c.name.trim().charAt(0).toUpperCase() || 'C'}
-            </span>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
-                <span
-                  className={
-                    c.status === 'active'
-                      ? 'rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
-                      : 'rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
-                  }
-                >
-                  {caseStatusLabels[c.status]}
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                <span className="font-mono text-xs">{c.file_no}</span> · Psychologist: {c.psychologist.name}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="lg" onClick={() => setDetailsOpen(true)}>
-              <Eye aria-hidden="true" />
-              View details
-            </Button>
-            <Link to={`/counseling/${c.id}/print`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-              <Download aria-hidden="true" />
-              Save as PDF
-            </Link>
-            <Link to={`/counseling/${c.id}/edit`} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-              <Pencil aria-hidden="true" />
-              Edit
-            </Link>
-            {c.status === 'active' ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                disabled={statusMutation.isPending}
-                onClick={() => setClosingCase(true)}
-              >
-                <CheckCircle2 aria-hidden="true" />
-                Close case
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate('active')}
-              >
-                <RotateCcw aria-hidden="true" />
-                Reopen case
-              </Button>
-            )}
-            {isAdmin && (
-              <Button type="button" variant="destructive" size="lg" onClick={() => setDeleting(true)}>
-                <Trash2 aria-hidden="true" />
-                Delete
-              </Button>
-            )}
-          </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Download PDF"
+            disabled={savingPdf}
+            onClick={() => void handleDownloadPdf()}
+          >
+            <Download aria-hidden="true" />
+            {savingPdf ? 'Saving…' : 'Save'}
+          </Button>
+          <Link to={`/counseling/${c.id}/print`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Printer aria-hidden="true" />
+            Print
+          </Link>
         </div>
       </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <span className="inline-flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
-              <CalendarClock className="size-4" aria-hidden="true" />
-            </span>
-            <span>
-              <strong>{c.sessions_count}</strong> {c.sessions_count === 1 ? 'session' : 'sessions'}
-            </span>
-          </span>
-          {c.status === 'active' && c.next_followup_on ? (
-            <span className="flex flex-wrap items-center gap-2">
-              Next follow-up: <FollowupBadge next={c.next_followup_on} />
-              <Button type="button" variant="outline" size="sm" onClick={() => openReschedule(c.next_followup_on)}>
-                Reschedule
+      <div className="grid items-start gap-6 lg:grid-cols-[290px_1fr]">
+        <aside className="space-y-5">
+          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-start gap-3.5">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-base font-semibold text-primary">
+                {initials}
+              </span>
+              <div className="min-w-0 space-y-1">
+                <h1 className="text-lg font-semibold leading-tight tracking-tight">{c.name}</h1>
+                <div>
+                  <span
+                    className={
+                      c.status === 'active'
+                        ? 'inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
+                        : 'inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
+                    }
+                  >
+                    {caseStatusLabels[c.status]}
+                  </span>
+                </div>
+                <p className="font-mono text-xs text-muted-foreground">{c.file_no}</p>
+                <p className="text-xs text-muted-foreground">Psychologist: {c.psychologist.name}</p>
+              </div>
+            </div>
+
+            <Link
+              to={`/counseling/${c.id}/sessions/new`}
+              className={buttonVariants({ size: 'lg', className: 'w-full' })}
+            >
+              <Plus aria-hidden="true" />
+              {c.sessions_count === 0 ? 'Write Day 1' : `Add Day ${c.sessions_count + 1}`}
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link to={`/counseling/${c.id}/edit`} className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}>
+                <Pencil aria-hidden="true" />
+                Edit
+              </Link>
+              <Link to={`/counseling/${c.id}/print`} className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}>
+                <Download aria-hidden="true" />
+                Save as PDF
+              </Link>
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setDetailsOpen(true)}>
+                <Eye aria-hidden="true" />
+                View details
               </Button>
-            </span>
-          ) : c.status === 'closed' ? (
-            <span className="text-muted-foreground">Case closed</span>
-          ) : (
-            <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
-              No follow-up planned yet
-              <Button type="button" variant="outline" size="sm" onClick={() => openReschedule(null)}>
-                Reschedule
+              {c.status === 'active' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={statusMutation.isPending}
+                  onClick={() => setClosingCase(true)}
+                >
+                  <CheckCircle2 aria-hidden="true" />
+                  Close case
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate('active')}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  Reopen case
+                </Button>
+              )}
+            </div>
+
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setDeleting(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete
               </Button>
-            </span>
-          )}
+            )}
+          </div>
+
+          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
+            <h2 className="text-sm font-semibold">Next follow-up</h2>
+            {c.status === 'active' && c.next_followup_on ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <div className="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-muted/70 py-1.5 text-center">
+                    <span className="text-[10px] font-semibold tracking-wider text-muted-foreground">{followupMonth}</span>
+                    <span className="text-lg font-bold leading-tight">{followupDay}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium leading-snug">{followupFull}</p>
+                    <FollowupBadge next={c.next_followup_on} />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => openReschedule(c.next_followup_on)}
+                >
+                  <CalendarClock aria-hidden="true" />
+                  Reschedule
+                </Button>
+              </>
+            ) : c.status === 'closed' ? (
+              <p className="text-sm text-muted-foreground">Case closed</p>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">No follow-up planned yet</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => openReschedule(null)}
+                >
+                  <CalendarClock aria-hidden="true" />
+                  Reschedule
+                </Button>
+              </>
+            )}
+          </div>
+        </aside>
+
+        <div className="space-y-6">
+          <div className="rounded-xl border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-2 pb-4">
+              <h2 className="text-sm font-semibold">Client details</h2>
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(true)}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Family tree and consent →
+              </button>
+            </div>
+            <dl className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Enrolled</dt>
+                <dd className="text-sm">{formatDate(c.enrolled_on)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Gender</dt>
+                <dd className="text-sm">{genderLabels[c.gender]}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Age</dt>
+                <dd className="text-sm">{c.age}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Phone</dt>
+                <dd className="text-sm">{c.phone || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Consent</dt>
+                <dd className="text-sm">
+                  {consentByLabels[c.consent_by]}, {formatDate(c.consent_at.slice(0, 10))}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Sessions</dt>
+                <dd className="text-sm">
+                  {c.sessions_count}
+                  {c.sessions_count > 0 && c.last_activity_on ? ` · last on ${formatDate(c.last_activity_on)}` : ''}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-4 border-t pt-4">
+              <dt className="text-xs text-muted-foreground">Client&apos;s report</dt>
+              <dd className="mt-1 text-sm whitespace-pre-wrap">{c.client_report || '—'}</dd>
+            </div>
+          </div>
+
+          <SessionsSection client={c} />
         </div>
       </div>
-
-      <SessionsSection client={c} />
 
       <ClientDetailsModal client={c} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
 

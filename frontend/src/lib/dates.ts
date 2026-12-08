@@ -11,3 +11,15 @@ export function formatDate(date: string | null): string | null {
   const [year, month, day] = date.split('-').map(Number)
   return shortDate.format(new Date(Date.UTC(year, month - 1, day)))
 }
+
+/** Whole years elapsed from a YYYY-MM-DD date of birth to today in India, or null when missing/invalid. */
+export function calculateAge(dob: string | null | undefined): number | null {
+  if (!dob) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob)
+  if (!match) return null
+  const [, y, m, d] = match.map(Number)
+  const [ty, tm, td] = todayInIndia().split('-').map(Number)
+  let age = ty - y
+  if (tm < m || (tm === m && td < d)) age -= 1
+  return age >= 0 ? age : null
+}

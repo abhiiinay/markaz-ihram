@@ -620,6 +620,18 @@ it('lets the admin soft-delete a staff account, see it in deleted records, and r
     expect(User::find($staff->id))->not->toBeNull();
 });
 
+it('resolves staff accounts by clean name slug without numeric id prefix', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create(['name' => 'Mohammed Ashraf']);
+
+    expect($staff->slug)->toBe('mohammed-ashraf');
+
+    $this->actingAs($admin)->getJson('/api/users/mohammed-ashraf')
+        ->assertOk()
+        ->assertJsonPath('data.id', $staff->id)
+        ->assertJsonPath('data.slug', 'mohammed-ashraf');
+});
+
 it('stops the admin deleting their own account and hides delete from non-admins', function () {
     $admin = User::factory()->admin()->create();
     $teacher = User::factory()->teacher()->create();

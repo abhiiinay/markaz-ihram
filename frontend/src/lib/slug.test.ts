@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseId, slugify, withSlug } from './slug'
+import { paramKey, parseId, slugify, withSlug } from './slug'
 
 test('turns a name into a web-friendly slug', () => {
   expect(slugify('Fathima Rahman')).toBe('fathima-rahman')
@@ -16,8 +16,8 @@ test('never makes an overlong address', () => {
   expect(slug.length).toBeLessThanOrEqual(60)
 })
 
-test('puts the id first, so the name can repeat or change safely', () => {
-  expect(withSlug(6, 'Fathima Rahman')).toBe('6-fathima-rahman')
+test('builds a clean slug without a leading numeric id, falling back to id when empty', () => {
+  expect(withSlug(6, 'Fathima Rahman')).toBe('fathima-rahman')
   expect(withSlug(6, '')).toBe('6')
   expect(withSlug(6, null)).toBe('6')
   expect(withSlug(6, '???')).toBe('6')
@@ -32,8 +32,10 @@ test('reads the id from either kind of address', () => {
   expect(parseId(undefined)).toBeNaN()
 })
 
-test('file and registration numbers make readable addresses', () => {
-  expect(withSlug(12, 'CN-2026-0012')).toBe('12-cn-2026-0012')
-  expect(withSlug(4, 'RM-2026-0005')).toBe('4-rm-2026-0005')
-  expect(parseId('12-cn-2026-0012')).toBe(12)
+test('file and registration numbers make readable addresses without leading ids', () => {
+  expect(withSlug(12, 'CN-2026-0012')).toBe('cn-2026-0012')
+  expect(withSlug(4, 'RM-2026-0005')).toBe('rm-2026-0005')
+  expect(paramKey('6')).toBe(6)
+  expect(paramKey('fathima-rahman')).toBe('fathima-rahman')
+  expect(paramKey('cn-2026-0012')).toBe('cn-2026-0012')
 })

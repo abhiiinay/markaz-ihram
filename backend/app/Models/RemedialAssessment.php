@@ -25,6 +25,17 @@ class RemedialAssessment extends Model
     /** @use HasFactory<RemedialAssessmentFactory> */
     use HasFactory, SoftDeletes;
 
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if (ctype_digit((string) $value)) {
+            return $this->where('id', (int) $value)->first();
+        }
+
+        return $this->whereHas('student', fn ($q) => $q->whereRaw('LOWER(reg_no) = ?', [strtolower((string) $value)]))
+            ->latest('id')
+            ->first();
+    }
+
     protected function casts(): array
     {
         return [

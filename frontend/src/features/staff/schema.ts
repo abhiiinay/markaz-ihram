@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { todayInIndia } from '@/lib/dates'
 
 export const commonLanguages = ['Malayalam', 'English', 'Hindi', 'Arabic', 'Urdu', 'Tamil', 'Kannada']
 
@@ -38,7 +39,12 @@ export const staffSchema = z
     name: z.string().trim().min(1, 'Enter a name').max(255, 'Use at most 255 characters'),
     email: z.string().trim().pipe(z.email('Enter a valid email')),
     phone: z.string().trim().regex(/^(\d{10})?$/, 'Enter 10 digits, or leave it empty'),
+    address: z.string().trim().max(500, 'Use at most 500 characters'),
     gender: z.enum(['', 'male', 'female', 'other']),
+    dob: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayInIndia()), 'Enter a valid date of birth'),
     role: z.enum(['admin', 'psychologist', 'teacher'], { error: 'Choose a role' }),
     designation: z.string().trim().max(100, 'Use at most 100 characters'),
     rci_crr_no: z.string().trim().max(50, 'Use at most 50 characters'),

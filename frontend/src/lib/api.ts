@@ -31,10 +31,13 @@ export type Job = { organisation: string; role: string; from_year: number; to_ye
 
 export type User = {
   id: number
+  slug?: string
   name: string
   email: string
   phone: string | null
+  address?: string | null
   gender: StaffGender | null
+  dob?: string | null
   role: Role
   designation: string | null
   rci_crr_no: string | null
