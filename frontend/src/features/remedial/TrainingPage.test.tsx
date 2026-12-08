@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import TrainingPage from './TrainingPage'
-import { addDay, completeTraining, getTraining, reopenTraining, updateDay, updateTraining } from './api'
+import { addDay, completeTraining, getTraining, reopenTraining, saveSignature, updateDay, updateTraining } from './api'
 import { renderAt, training } from './testing'
 import type { Training } from './api'
 
@@ -147,19 +147,33 @@ test('saving the registration sends only that group, and stays off until somethi
 
 // --- Finishing ----------------------------------------------------------------
 
-test('completes the training after a confirmation', async () => {
-  vi.mocked(completeTraining).mockResolvedValue({ ...training, status: 'completed', completed_at: '2026-12-06T10:00:00+05:30' })
+test('teacher submits for review after confirmation, and admin accepts with signature', async () => {
+  vi.mocked(completeTraining).mockResolvedValue({ ...training, status: 'review' })
   const user = userEvent.setup()
   open(withDays(1))
 
   await user.click(await screen.findByRole('button', { name: 'Complete training' }))
   const dialog = await screen.findByRole('alertdialog')
   expect(completeTraining).not.toHaveBeenCalled()
-  await user.click(within(dialog).getByRole('button', { name: 'Complete training' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }))
 
-  expect(await screen.findByText('Training completed. The diary and reports are now locked.')).toBeInTheDocument()
-  expect(completeTraining).toHaveBeenCalledWith(31)
+  expect(await screen.findByRole('status')).toHaveTextContent(/Submitted for admin review/)
+  expect(completeTraining).toHaveBeenCalledWith(31, undefined)
   expect(screen.queryByRole('button', { name: 'Save day 2' })).not.toBeInTheDocument()
+
+  // Admin opens a training in review and accepts it with their signature.
+  auth.role = 'admin'
+  vi.mocked(completeTraining).mockResolvedValue({ ...training, status: 'completed', completed_at: '2026-12-06T10:00:00+05:30' })
+  open({ ...withDays(1), status: 'review' })
+
+  await user.click(await screen.findByRole('button', { name: 'Accept & complete' }))
+  const acceptDialog = await screen.findByRole('dialog', { name: 'Accept & complete training' })
+  const nameInput = within(acceptDialog).getByLabelText('Admin name')
+  await user.clear(nameInput)
+  await user.type(nameInput, 'Admin Chief')
+  await user.click(within(acceptDialog).getByRole('button', { name: 'Accept & complete' }))
+
+  expect(completeTraining).toHaveBeenLastCalledWith(31, { signer_name: 'Admin Chief', signature: expect.any(Blob) })
 })
 
 test('shows the reason when completing is refused', async () => {
@@ -171,7 +185,7 @@ test('shows the reason when completing is refused', async () => {
   open()
 
   await user.click(await screen.findByRole('button', { name: 'Complete training' }))
-  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Complete training' }))
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Submit for review' }))
 
   expect((await screen.findAllByText(/Add at least one diary day/)).length).toBeGreaterThan(0)
 })
@@ -203,24 +217,25 @@ test('only the admin can reopen a completed training', async () => {
 
 // --- Signatures --------------------------------------------------------------
 
-test('a teacher signs for themselves and the parent, but the supervisors sign through the admin', async () => {
+test('shows only remediator and parent signature slots, and lets the user sign by typing a name', async () => {
+  vi.mocked(saveSignature).mockResolvedValue(training)
+  const user = userEvent.setup()
   open()
 
   const signatures = within(await screen.findByRole('group', { name: 'Signatures' }))
   expect(signatures.getByRole('button', { name: 'Sign as Therapist / Remediator' })).toBeInTheDocument()
   expect(signatures.getByRole('button', { name: 'Sign as Parent' })).toBeInTheDocument()
-  expect(signatures.queryByRole('button', { name: 'Sign as Chief Remediator' })).not.toBeInTheDocument()
-  expect(signatures.getAllByText('Signed through the admin.')).toHaveLength(3)
-})
+  expect(signatures.queryByText('Chief Remediator')).not.toBeInTheDocument()
+  expect(signatures.queryByText('Coordinator')).not.toBeInTheDocument()
+  expect(signatures.queryByText('Head of the Department')).not.toBeInTheDocument()
 
-test('the admin can sign every line', async () => {
-  auth.role = 'admin'
-  open()
+  await user.click(signatures.getByRole('button', { name: 'Sign as Parent' }))
+  const input = signatures.getByLabelText('Name of the parent')
+  await user.clear(input)
+  await user.type(input, 'Abdul Rahman')
+  await user.click(signatures.getByRole('button', { name: 'Save signature' }))
 
-  const signatures = within(await screen.findByRole('group', { name: 'Signatures' }))
-  for (const label of ['Therapist / Remediator', 'Parent', 'Chief Remediator', 'Coordinator', 'Head of the Department']) {
-    expect(signatures.getByRole('button', { name: `Sign as ${label}` })).toBeInTheDocument()
-  }
+  expect(saveSignature).toHaveBeenCalledWith(31, 'parent', 'Abdul Rahman', expect.any(Blob))
 })
 
 test('shows a signature that has been given, with who signed and a way to sign again', async () => {

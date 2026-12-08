@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { BookOpen, CalendarClock, CheckCircle2, ClipboardList, Clock, MessageSquare, Plus, TriangleAlert, Users } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
@@ -17,7 +17,7 @@ import {
   type PsychologistDashboardData,
   type TeacherDashboardData,
 } from './api'
-import { DashboardSection, FollowupRow, StatCard, TrainingRow } from './parts'
+import { DashboardSection, FollowupRow, HeroStat, ProgressRing, StatCard, TrainingRow } from './parts'
 
 function greetingForIndia(): string {
   const hour = Number(
@@ -62,10 +62,10 @@ function DashboardSkeleton() {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div key={i} className="h-32 animate-pulse rounded-2xl bg-muted" />
         ))}
       </div>
-      <div className="h-48 animate-pulse rounded-xl bg-muted" />
+      <div className="h-48 animate-pulse rounded-2xl bg-muted" />
     </div>
   )
 }
@@ -76,7 +76,7 @@ function DeltaCard({ label, data }: { label: string; data: MonthDelta }) {
     data.diff > 0 ? 'text-green-700' : data.diff < 0 ? 'text-red-700' : 'text-muted-foreground'
 
   return (
-    <div className="rounded-xl border bg-card p-3">
+    <div className="rounded-2xl bg-secondary/50 p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <span className="text-xl font-bold tabular-nums">{data.this_month}</span>
@@ -168,13 +168,45 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Active clients" value={data.counts.counseling.active} to="/counseling" />
-        <StatCard label="Day 1 not written" value={data.counts.counseling.no_day_1} to="/counseling" />
-        <StatCard label="Students" value={data.counts.remedial.students} to="/assessments" />
-        <StatCard label="Training in progress" value={data.counts.remedial.training_in_progress} to="/training" />
-        <StatCard label="Waiting for training" value={data.counts.remedial.waiting_for_training} to="/training" />
-        <StatCard label="Active staff" value={data.counts.staff.active} to="/staff" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <HeroStat
+          title="Counseling"
+          icon={MessageSquare}
+          value={data.counts.counseling.active}
+          label="Active clients"
+          to="/counseling"
+        >
+          <Link
+            to="/counseling"
+            className={cn(
+              'inline-flex min-h-9 items-center rounded-full px-3 text-sm font-medium transition-colors',
+              data.counts.counseling.no_day_1 > 0
+                ? 'bg-amber-300/25 text-amber-100 hover:bg-amber-300/35'
+                : 'bg-white/15 text-white hover:bg-white/25',
+            )}
+          >
+            {data.counts.counseling.no_day_1} Day 1 not written
+          </Link>
+          <span className="inline-flex min-h-9 items-center rounded-full bg-white/15 px-3 text-sm font-medium">
+            {data.counts.counseling.closed} closed
+          </span>
+        </HeroStat>
+        <StatCard label="Students" value={data.counts.remedial.students} to="/assessments" icon={Users} />
+        <StatCard label="Active staff" value={data.counts.staff.active} to="/staff" icon={Users} />
+        <StatCard
+          label="Training in progress"
+          value={data.counts.remedial.training_in_progress}
+          to="/training"
+          icon={BookOpen}
+          iconClass="bg-emerald-100 text-emerald-700"
+        />
+        <StatCard
+          label="Waiting for training"
+          value={data.counts.remedial.waiting_for_training}
+          to="/training"
+          icon={Clock}
+          iconClass="bg-amber-100 text-amber-700"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -187,6 +219,8 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
 
       <TrendChart items={data.trend_6_months} />
 
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="min-w-0 space-y-6">
       {data.lost_to_followup.count > 0 && (
         <DashboardSection
           title="Lost to follow-up (14+ days overdue)"
@@ -227,6 +261,8 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
         ))}
       </DashboardSection>
 
+        </div>
+        <div className="min-w-0 space-y-6">
       {needsAttentionItems.length > 0 && (
         <DashboardSection title="Needs attention" seeAllTo="/training" tone="warning">
           {needsAttentionItems.map((item) => (
@@ -267,6 +303,9 @@ function AdminDashboard({ data }: { data: AdminDashboardData }) {
           </div>
         ))}
       </DashboardSection>
+
+        </div>
+      </div>
 
       <DashboardSection title="Staff workload">
         <div className="grid gap-6 p-4 lg:grid-cols-2">
@@ -416,16 +455,20 @@ function PsychologistDashboard({ data }: { data: PsychologistDashboardData }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Overdue"
+          icon={TriangleAlert}
+          iconClass="bg-red-100 text-red-700"
           value={data.followups.overdue.length}
           tone={data.followups.overdue.length > 0 ? 'danger' : 'default'}
         />
         <StatCard
           label="Due today"
+          icon={CalendarClock}
+          iconClass="bg-amber-100 text-amber-700"
           value={data.followups.today.length}
           tone={data.followups.today.length > 0 ? 'warning' : 'default'}
         />
-        <StatCard label="Active clients" value={data.counts.active_clients} to="/counseling" />
-        <StatCard label="Sessions this week" value={data.counts.sessions_this_week} to="/counseling" />
+        <StatCard label="Active clients" value={data.counts.active_clients} to="/counseling" icon={MessageSquare} />
+        <StatCard label="Sessions this week" value={data.counts.sessions_this_week} to="/counseling" icon={ClipboardList} />
       </div>
 
       <DashboardSection title="This week">
@@ -539,28 +582,30 @@ function TeacherDashboard({ data }: { data: TeacherDashboardData }) {
         </Link>
       </div>
 
-      <div className="rounded-xl border bg-card p-4">
-        <div className="flex items-center justify-between gap-2 text-sm font-medium">
-          <span>
+      <div className="flex items-center gap-5 rounded-2xl border bg-secondary/50 p-5">
+        <ProgressRing pct={pct} />
+        <div>
+          <p className="font-semibold">
             Diary written today: {data.today_checklist.written} of {data.today_checklist.total}
-          </span>
-          <span className="text-xs text-muted-foreground">{pct}%</span>
-        </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full bg-green-600 transition-all" style={{ width: `${pct}%` }} />
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {Math.max(data.today_checklist.total - data.today_checklist.written, 0)} left to write today
+          </p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Training in progress" value={data.counts.training_in_progress} to="/training" />
+        <StatCard label="Training in progress" value={data.counts.training_in_progress} to="/training" icon={BookOpen} />
         <StatCard
           label="Needs attention"
+          icon={TriangleAlert}
+          iconClass="bg-amber-100 text-amber-700"
           value={data.counts.needs_attention}
           to="/training"
           tone={data.counts.needs_attention > 0 ? 'warning' : 'default'}
         />
-        <StatCard label="Completed this month" value={data.counts.completed_this_month} to="/training" />
-        <StatCard label="Waiting to start" value={data.counts.waiting_for_training} to="/training" />
+        <StatCard label="Completed this month" value={data.counts.completed_this_month} to="/training" icon={CheckCircle2} iconClass="bg-emerald-100 text-emerald-700" />
+        <StatCard label="Waiting to start" value={data.counts.waiting_for_training} to="/training" icon={Clock} />
       </div>
 
       {data.needs_attention.length > 0 && (

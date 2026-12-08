@@ -111,6 +111,15 @@ class StaffController extends Controller
         return new UserResource($user);
     }
 
+    public function destroy(User $user)
+    {
+        $user->forceFill(['is_active' => false])->save();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->delete();
+
+        return response()->json(['message' => 'Staff account deleted.']);
+    }
+
     public function sendPasswordReset(User $user)
     {
         $status = Password::sendResetLink(['email' => $user->email]);

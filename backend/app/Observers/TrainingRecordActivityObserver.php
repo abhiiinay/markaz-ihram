@@ -26,6 +26,7 @@ class TrainingRecordActivityObserver extends RecordsActivity
             $event === 'deleted' => "Deleted the {$subject} training of {$reg}",
             $event === 'restored' => "Restored the {$subject} training of {$reg}",
             in_array('status', $changed, true) => match ($model->status) {
+                TrainingStatus::Review => "Submitted the {$subject} training of {$reg} for review",
                 TrainingStatus::Completed => "Completed the {$subject} training of {$reg}",
                 TrainingStatus::Discontinued => "Discontinued the {$subject} training of {$reg}",
                 default => "Reopened the {$subject} training of {$reg}",

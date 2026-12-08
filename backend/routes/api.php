@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeleteController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PrintLogController;
 use App\Http\Controllers\RemedialAssessmentController;
@@ -36,6 +37,7 @@ Route::middleware('throttle:login')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'show']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/search', [SearchController::class, 'index']);
     Route::get('/exports/{type}', [ExportController::class, 'show'])
         ->whereIn('type', ['counseling-clients', 'remedial-students', 'training-records']);
@@ -55,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/users/{user}', [StaffController::class, 'update'])->can('update', 'user');
     Route::patch('/users/{user}', [StaffController::class, 'update'])->can('update', 'user');
     Route::patch('/users/{user}/status', [StaffController::class, 'updateStatus'])->can('changeStatus', 'user');
+    Route::delete('/users/{user}', [StaffController::class, 'destroy'])->can('delete', 'user');
     Route::get('/users/{user}/photo', [StaffController::class, 'photo'])->can('viewPhoto', 'user');
     Route::post('/users/{user}/photo', [StaffController::class, 'storePhoto'])->can('managePhoto', 'user');
     Route::delete('/users/{user}/photo', [StaffController::class, 'destroyPhoto'])->can('managePhoto', 'user');
@@ -101,7 +104,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Deleted records (admin only; checked in DeleteController)
     Route::get('/deleted', [DeleteController::class, 'index']);
     Route::post('/deleted/{type}/{id}/restore', [DeleteController::class, 'restore'])
-        ->whereIn('type', ['counseling-clients', 'remedial-students', 'training-records']);
+        ->whereIn('type', ['counseling-clients', 'remedial-students', 'training-records', 'staff-accounts']);
 
     // Settings & holidays (admin only; checked in controllers)
     Route::get('/settings', [SettingsController::class, 'show']);

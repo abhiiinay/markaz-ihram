@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\RemedialSubject;
 use App\Enums\Role;
+use App\Enums\SignatureSlot;
 use App\Enums\TrainingStatus;
 use App\Http\Requests\StartTrainingRequest;
 use App\Http\Requests\UpdateTrainingRequest;
@@ -12,10 +13,12 @@ use App\Http\Resources\TrainingResource;
 use App\Models\RemedialAssessment;
 use App\Models\RemedialAssessmentResult;
 use App\Models\TrainingRecord;
+use App\Models\TrainingSignature;
 use App\Support\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -141,7 +144,9 @@ class TrainingRecordController extends Controller
 
     public function complete(Request $request, TrainingRecord $training)
     {
-        $this->refuseWhenCompleted($training);
+        if (in_array($training->status, [TrainingStatus::Completed, TrainingStatus::Discontinued], true)) {
+            $this->refuseWhenCompleted($training);
+        }
 
         if (! $training->days()->exists()) {
             throw ValidationException::withMessages(['status' => 'Add at least one diary day before completing the training.']);
@@ -150,10 +155,58 @@ class TrainingRecordController extends Controller
             throw ValidationException::withMessages(['status' => 'Fill in the post-remedial report on the last day before completing the training.']);
         }
 
+        $user = $request->user();
+
+        if ($user->role !== Role::Admin) {
+            if ($training->status === TrainingStatus::Review) {
+                throw ValidationException::withMessages(['status' => 'This training is already awaiting admin review.']);
+            }
+
+            $training->forceFill([
+                'status' => TrainingStatus::Review,
+                'updated_by' => $user->id,
+            ])->save();
+
+            return new TrainingResource($this->loaded($training));
+        }
+
+        $hasAdminSignature = $training->signatures()
+            ->whereIn('slot', [
+                SignatureSlot::ChiefRemediator->value,
+                SignatureSlot::Coordinator->value,
+                SignatureSlot::HeadOfDepartment->value,
+            ])
+            ->exists();
+
+        if ($request->filled('signer_name') || $request->hasFile('signature')) {
+            $data = $request->validate([
+                'signer_name' => ['required', 'string', 'max:150'],
+                'signature' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+            ]);
+
+            $signature = $training->signatures()->where('slot', SignatureSlot::ChiefRemediator->value)->first() ?? new TrainingSignature;
+            $old = $signature->image_path;
+
+            $signature->forceFill([
+                'training_record_id' => $training->id,
+                'slot' => SignatureSlot::ChiefRemediator,
+                'signer_name' => trim($data['signer_name']),
+                'image_path' => $request->file('signature')->store('training-signatures'),
+                'signed_at' => now(),
+                'signed_by' => $user->id,
+            ])->save();
+
+            if ($old) {
+                Storage::delete($old);
+            }
+        } elseif (! $hasAdminSignature) {
+            throw ValidationException::withMessages(['signature' => 'Add the admin signature before completing the training.']);
+        }
+
         $training->forceFill([
             'status' => TrainingStatus::Completed,
             'completed_at' => now(),
-            'updated_by' => $request->user()->id,
+            'updated_by' => $user->id,
         ])->save();
 
         return new TrainingResource($this->loaded($training));

@@ -459,8 +459,10 @@ it('edits a diary day', function () {
 
 // --- Completing -----------------------------------------------------------
 
-it('completes a training only with a diary day and a final report', function () {
+it('submits for review when teacher completes, and requires admin signature to finalize completion', function () {
+    Storage::fake('local');
     $teacher = User::factory()->teacher()->create();
+    $admin = User::factory()->admin()->create(['name' => 'Admin Chief']);
     $training = trainingFor($teacher);
     $complete = "/api/remedial/training/{$training->id}/complete";
 
@@ -472,19 +474,37 @@ it('completes a training only with a diary day and a final report', function () 
     $training->update(['final_writing' => 'Writes short words']);
     $this->actingAs($teacher)->postJson($complete)
         ->assertOk()
-        ->assertJsonPath('data.status', 'completed');
+        ->assertJsonPath('data.status', 'review');
+
+    expect($training->fresh()->completed_at)->toBeNull();
+
+    // Admin cannot complete without a signature.
+    $this->actingAs($admin)->postJson($complete)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('signature');
+
+    // Admin accepts with signature -> completed.
+    $this->actingAs($admin)->post($complete, [
+        'signer_name' => 'Admin Chief',
+        'signature' => pngSignature(),
+    ], ['Accept' => 'application/json'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.signatures.chief_remediator.signer_name', 'Admin Chief');
 
     expect($training->fresh()->completed_at)->not->toBeNull();
 });
 
-it('locks a completed training until the admin reopens it', function () {
+it('locks a training in review or completed until the admin reopens it', function () {
     $teacher = User::factory()->teacher()->create();
     $admin = User::factory()->admin()->create();
     $training = trainingFor($teacher);
     TrainingDay::factory()->create(['training_record_id' => $training->id, 'day_no' => 1]);
     $training->update(['final_reading' => 'Reads well']);
 
-    $this->actingAs($teacher)->postJson("/api/remedial/training/{$training->id}/complete")->assertOk();
+    $this->actingAs($teacher)->postJson("/api/remedial/training/{$training->id}/complete")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'review');
 
     $this->actingAs($teacher)->putJson("/api/remedial/training/{$training->id}", ['started_on' => now()->toDateString()])
         ->assertUnprocessable()->assertJsonValidationErrors('status');

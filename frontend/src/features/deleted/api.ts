@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 
-export type DeletedType = 'counseling-clients' | 'remedial-students' | 'training-records'
+export type DeletedType = 'counseling-clients' | 'remedial-students' | 'training-records' | 'staff-accounts'
 
 export type DeletedItem = {
   id: number

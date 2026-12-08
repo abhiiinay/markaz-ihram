@@ -593,3 +593,37 @@ it('logs a gender change with the old and new value', function () {
 
     $this->getJson('/api/activity?kind=staff')->assertJsonPath('data.0.details', ['Gender: Male → Female']);
 });
+
+// --- Delete & Restore ------------------------------------------------------
+
+it('lets the admin soft-delete a staff account, see it in deleted records, and restore it', function () {
+    $admin = User::factory()->admin()->create();
+    $staff = User::factory()->teacher()->create(['name' => 'Ustad Tariq', 'email' => 'tariq@markaz.test']);
+
+    $this->actingAs($admin)->deleteJson("/api/users/{$staff->id}")
+        ->assertOk()
+        ->assertJsonPath('message', 'Staff account deleted.');
+
+    expect(User::find($staff->id))->toBeNull();
+    expect(User::withTrashed()->find($staff->id)?->is_active)->toBeFalse();
+
+    $this->actingAs($admin)->getJson('/api/deleted?type=staff-accounts')
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $staff->id)
+        ->assertJsonPath('data.0.name', 'Ustad Tariq')
+        ->assertJsonPath('data.0.number', 'tariq@markaz.test');
+
+    $this->actingAs($admin)->postJson("/api/deleted/staff-accounts/{$staff->id}/restore")
+        ->assertOk()
+        ->assertJsonPath('message', 'Restored.');
+
+    expect(User::find($staff->id))->not->toBeNull();
+});
+
+it('stops the admin deleting their own account and hides delete from non-admins', function () {
+    $admin = User::factory()->admin()->create();
+    $teacher = User::factory()->teacher()->create();
+
+    $this->actingAs($admin)->deleteJson("/api/users/{$admin->id}")->assertForbidden();
+    $this->actingAs($teacher)->deleteJson("/api/users/{$admin->id}")->assertNotFound();
+});

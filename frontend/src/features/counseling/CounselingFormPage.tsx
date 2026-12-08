@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -67,10 +67,21 @@ export default function CounselingFormPage() {
   }, [client.data, form])
 
   // Family size follows adults plus children, as on the paper form.
-  const [adults, children, age, clientName, clientGender, maritalStatus] = useWatch({
+  const [adults, children, age, clientName, clientGender, maritalStatus, consentBy] = useWatch({
     control: form.control,
-    name: ['adults', 'children', 'age', 'name', 'gender', 'marital_status'],
+    name: ['adults', 'children', 'age', 'name', 'gender', 'marital_status', 'consent_by'],
   })
+  const prevConsentByRef = useRef<string>('')
+
+  useEffect(() => {
+    if (!isNew) return
+    if (consentBy === 'self') {
+      form.setValue('consent_name', clientName, { shouldValidate: form.formState.isSubmitted })
+    } else if (prevConsentByRef.current === 'self' && form.getValues('consent_name') === clientName) {
+      form.setValue('consent_name', '')
+    }
+    prevConsentByRef.current = consentBy
+  }, [isNew, consentBy, clientName, form])
 
   // When the spouse box appears, start it with the gender opposite the client's.
   useEffect(() => {

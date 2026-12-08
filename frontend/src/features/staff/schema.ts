@@ -6,7 +6,7 @@ export const photoTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const photoMaxBytes = 2 * 1024 * 1024
 
 const thisYear = new Date().getFullYear()
-const yearMessage = `Enter a year between 1950 and ${thisYear}`
+const yearMessage = 'Provide a valid year'
 
 const isYear = (value: string) => /^\d{4}$/.test(value) && +value >= 1950 && +value <= thisYear
 const year = z.string().trim().refine(isYear, yearMessage)

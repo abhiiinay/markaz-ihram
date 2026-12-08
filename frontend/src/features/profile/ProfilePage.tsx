@@ -37,10 +37,7 @@ export default function ProfilePage() {
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">My profile</p>
           <p className="text-2xl font-semibold">{user.name}</p>
-          <p className="text-muted-foreground">
-            {roleLabels[user.role]}
-            {user.designation && ` · ${user.designation}`}
-          </p>
+          <p className="text-sm text-muted-foreground">{user.designation || roleLabels[user.role]}</p>
         </div>
         <Button
           size="lg"

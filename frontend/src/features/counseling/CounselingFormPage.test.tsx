@@ -43,7 +43,7 @@ async function fillRequired(user: ReturnType<typeof userEvent.setup>, { age = '2
   await user.type(screen.getByLabelText('Contact number'), '9876543210')
   await user.type(screen.getByLabelText('Client\'s report'), 'Poor sleep for two months.')
   await user.selectOptions(screen.getByLabelText('Consent given by'), 'self')
-  await user.type(screen.getByLabelText('Name of the person giving consent'), 'Muhammed Shafi')
+  expect(screen.getByLabelText('Name of the person giving consent')).toHaveValue('Muhammed Shafi')
   await user.click(screen.getByLabelText(/Consent was given/))
 }
 

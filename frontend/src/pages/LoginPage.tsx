@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import AuthLayout from '@/components/AuthLayout'
 import FormField from '@/components/FormField'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
+import { PasswordInput } from '@/components/PasswordField'
 
 const schema = z.object({
   email: z.string().trim().pipe(z.email('Enter a valid email')),
@@ -52,7 +53,7 @@ export default function LoginPage() {
           <Input id="email" type="email" autoComplete="username" {...form.register('email')} />
         </FormField>
         <FormField label="Password" htmlFor="password" error={errors.password?.message}>
-          <Input id="password" type="password" autoComplete="current-password" {...form.register('password')} />
+          <PasswordInput id="password" autoComplete="current-password" {...form.register('password')} />
         </FormField>
         <Button type="submit" size="lg" disabled={mutation.isPending}>
           {mutation.isPending ? 'Signing in…' : 'Sign in'}

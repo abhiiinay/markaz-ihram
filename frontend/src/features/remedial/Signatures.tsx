@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { getErrorMessage } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import FormField from '@/components/FormField'
@@ -19,20 +20,38 @@ type PanelProps = {
   onCancel: () => void
 }
 
-/** Name and drawing for one signature line. */
+const visibleSlots = signatureSlots.filter((s) => s.slot === 'remediator' || s.slot === 'parent')
+
+export function textToSignatureBlob(text: string): Promise<Blob | null> {
+  const canvas = document.createElement('canvas')
+  canvas.width = 420
+  canvas.height = 120
+  const ctx = canvas.getContext?.('2d')
+  if (!ctx) return Promise.resolve(new Blob([text], { type: 'image/png' }))
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#111827'
+  ctx.font = 'italic 34px Georgia, serif'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 16, canvas.height / 2, canvas.width - 32)
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'))
+}
+
+/** Name and typed or drawn signature for one signature line. */
 function SignPanel({ training, slot, label, onSaved, onCancel }: PanelProps) {
   const pad = useRef<SignaturePadHandle>(null)
   const suggested =
     training.signatures[slot]?.signer_name ??
     (slot === 'remediator' ? (training.teacher?.name ?? '') : slot === 'parent' ? training.student.guardian_name : '')
   const [name, setName] = useState(suggested)
+  const [mode, setMode] = useState<'type' | 'draw'>('type')
   const [error, setError] = useState<string | null>(null)
 
   const save = useMutation({
     mutationFn: async () => {
-      const image = await pad.current?.toBlob()
-      if (!image) throw new Error('Draw the signature in the box first.')
-      return saveSignature(training.id, slot, name.trim(), image)
+      const trimmed = name.trim()
+      const image = mode === 'type' ? await textToSignatureBlob(trimmed) : await pad.current?.toBlob()
+      if (!image) throw new Error(mode === 'type' ? 'Enter the name of the person signing.' : 'Draw the signature in the box first.')
+      return saveSignature(training.id, slot, trimmed, image)
     },
     onSuccess: onSaved,
     onError: (e) => setError(getErrorMessage(e)),
@@ -42,9 +61,42 @@ function SignPanel({ training, slot, label, onSaved, onCancel }: PanelProps) {
     <div className="space-y-3 rounded-lg border bg-background p-3">
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <FormField label={`Name of the ${label.toLowerCase()}`} htmlFor={`signer-${slot}`}>
-        <Input id={`signer-${slot}`} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input id={`signer-${slot}`} placeholder="Type full name" value={name} onChange={(e) => setName(e.target.value)} />
       </FormField>
-      <SignaturePad ref={pad} label={`${label} signature`} />
+
+      <div className="flex gap-1.5" role="group" aria-label="Signature method">
+        <button
+          type="button"
+          onClick={() => setMode('type')}
+          className={cn(
+            'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+            mode === 'type' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
+          )}
+        >
+          Type name
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('draw')}
+          className={cn(
+            'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+            mode === 'draw' ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
+          )}
+        >
+          Draw
+        </button>
+      </div>
+
+      {mode === 'type' ? (
+        <div className="flex min-h-20 items-center justify-center rounded-lg border bg-white px-4 py-3 text-center">
+          <span className={cn('font-serif text-2xl italic', name.trim() ? 'text-slate-900' : 'text-muted-foreground/50')}>
+            {name.trim() || 'Typed signature preview'}
+          </span>
+        </div>
+      ) : (
+        <SignaturePad ref={pad} label={`${label} signature`} />
+      )}
+
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -57,9 +109,11 @@ function SignPanel({ training, slot, label, onSaved, onCancel }: PanelProps) {
         >
           {save.isPending ? 'Saving…' : 'Save signature'}
         </Button>
-        <Button type="button" variant="outline" onClick={() => pad.current?.clear()}>
-          Clear
-        </Button>
+        {mode === 'draw' && (
+          <Button type="button" variant="outline" onClick={() => pad.current?.clear()}>
+            Clear
+          </Button>
+        )}
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
@@ -88,7 +142,7 @@ export default function Signatures({ training, isAdmin, onChange }: Props) {
     <FormSection title="Signatures">
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <div className="grid gap-3 sm:grid-cols-2">
-        {signatureSlots.map(({ slot, label, adminOnly }) => {
+        {visibleSlots.map(({ slot, label, adminOnly }) => {
           const signature = training.signatures[slot]
           const canSign = !adminOnly || isAdmin
 

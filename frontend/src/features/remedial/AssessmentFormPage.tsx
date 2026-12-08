@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useForm, type FieldPath } from 'react-hook-form'
+import { useForm, useWatch, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft } from 'lucide-react'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
@@ -62,14 +62,33 @@ export default function AssessmentFormPage() {
   const schema = useMemo(() => makeAssessmentSchema({ isAdmin, isNew, studentId }), [isAdmin, isNew, studentId])
   const form = useForm<AssessmentFormValues>({ resolver: zodResolver(schema), defaultValues: emptyAssessmentForm() })
   const errors = form.formState.errors
+  const watchedResults = useWatch({ control: form.control, name: 'results' })
+  const lastAutoLanguageRef = useRef('')
 
   useEffect(() => {
-    if (assessment.data) form.reset(assessmentToForm(assessment.data))
+    if (assessment.data) {
+      lastAutoLanguageRef.current = assessment.data.language_for_remedial ?? ''
+      form.reset(assessmentToForm(assessment.data))
+    }
   }, [assessment.data, form])
 
   useEffect(() => {
     if (student.data) form.reset(studentToForm(emptyAssessmentForm(), student.data))
   }, [student.data, form])
+
+  useEffect(() => {
+    if (!watchedResults) return
+    const nextAuto = subjects
+      .filter((subject) => isLanguage(subject) && watchedResults[subject]?.needs_remedial)
+      .map((subject) => subjectLabels[subject])
+      .join(', ')
+
+    const current = form.getValues('language_for_remedial')
+    if (nextAuto !== lastAutoLanguageRef.current && (current === '' || current === lastAutoLanguageRef.current)) {
+      form.setValue('language_for_remedial', nextAuto, { shouldDirty: true })
+      lastAutoLanguageRef.current = nextAuto
+    }
+  }, [watchedResults, form])
 
   // A teacher's own id is used by the server; only the admin picks one.
   const save = useMutation({
@@ -165,7 +184,7 @@ export default function AssessmentFormPage() {
             <FormField label="Age" htmlFor="age" error={errors.age?.message} hint="In years">
               <Input id="age" inputMode="numeric" {...form.register('age')} />
             </FormField>
-            <FormField label="Date of birth" htmlFor="dob" error={errors.dob?.message} hint="Optional">
+            <FormField label="Date of birth" htmlFor="dob" error={errors.dob?.message}>
               <Input id="dob" type="date" {...form.register('dob')} />
             </FormField>
           </div>
@@ -173,27 +192,27 @@ export default function AssessmentFormPage() {
             <FormField label="Father / Guardian" htmlFor="guardian_name" error={errors.guardian_name?.message}>
               <Input id="guardian_name" {...form.register('guardian_name')} />
             </FormField>
-            <FormField label="Informant name" htmlFor="informant_name" error={errors.informant_name?.message} hint="Optional">
+            <FormField label="Informant name" htmlFor="informant_name" error={errors.informant_name?.message}>
               <Input id="informant_name" {...form.register('informant_name')} />
             </FormField>
-            <FormField label="Education" htmlFor="education" error={errors.education?.message} hint="Optional">
+            <FormField label="Education" htmlFor="education" error={errors.education?.message}>
               <Input id="education" {...form.register('education')} />
             </FormField>
-            <FormField label="Place" htmlFor="place" error={errors.place?.message} hint="Optional">
+            <FormField label="Place" htmlFor="place" error={errors.place?.message}>
               <Input id="place" {...form.register('place')} />
             </FormField>
           </div>
-          <FormField label="Residential address" htmlFor="address" error={errors.address?.message} hint="Optional">
+          <FormField label="Residential address" htmlFor="address" error={errors.address?.message}>
             <Textarea id="address" rows={3} {...form.register('address')} />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Contact number" htmlFor="phone" error={errors.phone?.message}>
               <Input id="phone" inputMode="numeric" autoComplete="off" {...form.register('phone')} />
             </FormField>
-            <FormField label="WhatsApp number" htmlFor="whatsapp_no" error={errors.whatsapp_no?.message} hint="Optional">
+            <FormField label="WhatsApp number" htmlFor="whatsapp_no" error={errors.whatsapp_no?.message}>
               <Input id="whatsapp_no" inputMode="numeric" autoComplete="off" {...form.register('whatsapp_no')} />
             </FormField>
-            <FormField label="Email" htmlFor="email" error={errors.email?.message} hint="Optional">
+            <FormField label="Email" htmlFor="email" error={errors.email?.message}>
               <Input id="email" type="email" autoComplete="off" {...form.register('email')} />
             </FormField>
           </div>

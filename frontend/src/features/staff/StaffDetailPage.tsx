@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { getErrorMessage } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
@@ -10,19 +10,21 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import StatusPill from '@/components/StatusPill'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { getStaff, sendStaffPasswordReset, setStaffActive } from './api'
+import { deleteStaff, getStaff, sendStaffPasswordReset, setStaffActive } from './api'
 import StaffDetails, { Row, Section } from './StaffDetails'
 
 /** Everything about one staff member (/staff/:id). Editing is a separate page. */
 export default function StaffDetailPage() {
   const id = Number(useParams().id)
   const location = useLocation()
+  const navigate = useNavigate()
   const state = location.state as { notice?: string; error?: string } | null
   const me = useMe()
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(state?.notice ?? null)
   const [error, setError] = useState<string | null>(state?.error ?? null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const staff = useQuery({ queryKey: ['staff', 'detail', id], queryFn: () => getStaff(id) })
 
@@ -39,6 +41,16 @@ export default function StaffDetailPage() {
   const resetLink = useMutation({
     mutationFn: () => sendStaffPasswordReset(id),
     onSuccess: (message) => setNotice(message),
+    onError: (e) => setError(getErrorMessage(e)),
+  })
+
+  const remove = useMutation({
+    mutationFn: () => deleteStaff(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['staff'] })
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      navigate('/staff', { state: { notice: `Deleted ${staff.data?.name ?? 'staff account'}.` } })
+    },
     onError: (e) => setError(getErrorMessage(e)),
   })
 
@@ -70,6 +82,18 @@ export default function StaffDetailPage() {
           toggleActive.mutate(false)
         }}
       />
+      <ConfirmDialog
+        open={deleteOpen}
+        title={`Delete ${user.name}?`}
+        description="This moves their staff account to Deleted records. You can restore it later."
+        confirmLabel="Delete"
+        destructive
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => {
+          setDeleteOpen(false)
+          remove.mutate()
+        }}
+      />
       <Link to="/staff" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Staff
@@ -82,10 +106,7 @@ export default function StaffDetailPage() {
         <Avatar name={user.name} photoUrl={user.photo_url} className="size-24" textClass="text-3xl" />
         <div className="min-w-0 flex-1 space-y-1">
           <h1 className="text-2xl font-semibold">{user.name}</h1>
-          <p className="text-muted-foreground">
-            {roleLabels[user.role]}
-            {user.designation && ` · ${user.designation}`}
-          </p>
+          <p className="text-sm text-muted-foreground">{user.designation || roleLabels[user.role]}</p>
           <div className="pt-1">
             <StatusPill active={user.is_active} />
           </div>
@@ -118,14 +139,29 @@ export default function StaffDetailPage() {
             Send password reset link
           </Button>
           {!isSelf && (
-            <Button
-              type="button"
-              variant={user.is_active ? 'destructive' : 'outline'}
-              disabled={toggleActive.isPending}
-              onClick={changeStatus}
-            >
-              {user.is_active ? 'Deactivate' : 'Activate'}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant={user.is_active ? 'destructive' : 'outline'}
+                disabled={toggleActive.isPending || remove.isPending}
+                onClick={changeStatus}
+              >
+                {user.is_active ? 'Deactivate' : 'Activate'}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={toggleActive.isPending || remove.isPending}
+                onClick={() => {
+                  setNotice(null)
+                  setError(null)
+                  setDeleteOpen(true)
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete
+              </Button>
+            </>
           )}
         </div>
       </Section>

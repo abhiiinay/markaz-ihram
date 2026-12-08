@@ -393,7 +393,8 @@ class DashboardController extends Controller
                 ->count(),
             'deleted_records' => CounselingClient::onlyTrashed()->count()
                 + RemedialStudent::onlyTrashed()->count()
-                + TrainingRecord::onlyTrashed()->count(),
+                + TrainingRecord::onlyTrashed()->count()
+                + User::onlyTrashed()->count(),
             'next_holiday' => $nextHoliday ? [
                 'date' => $nextHoliday->date->toDateString(),
                 'name' => $nextHoliday->name,

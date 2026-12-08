@@ -231,7 +231,7 @@ function StaffForm({ saved, role }: { saved: User | null; role: Role }) {
             <FormField label="Email" htmlFor="email" error={errors.email?.message}>
               <Input id="email" type="email" autoComplete="email" {...form.register('email')} />
             </FormField>
-            <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits, optional">
+            <FormField label="Phone" htmlFor="phone" error={errors.phone?.message} hint="10 digits">
               <Input id="phone" inputMode="numeric" autoComplete="tel" {...form.register('phone')} />
             </FormField>
           </div>

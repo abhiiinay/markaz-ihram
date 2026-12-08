@@ -237,7 +237,14 @@ export async function updateTraining(id: number, input: TrainingUpdate): Promise
   return data.data
 }
 
-export async function completeTraining(id: number): Promise<Training> {
+export async function completeTraining(id: number, payload?: { signer_name: string; signature: Blob }): Promise<Training> {
+  if (payload) {
+    const body = new FormData()
+    body.append('signer_name', payload.signer_name)
+    body.append('signature', payload.signature, 'signature.png')
+    const { data } = await api.post<{ data: Training }>(`/api/remedial/training/${id}/complete`, body)
+    return data.data
+  }
   const { data } = await api.post<{ data: Training }>(`/api/remedial/training/${id}/complete`)
   return data.data
 }

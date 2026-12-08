@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { useMutation } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import FormField from '@/components/FormField'
 import { ErrorNotice } from '@/components/Notice'
+import { PasswordInput, PasswordMatch, PasswordStrength } from '@/components/PasswordField'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { changePassword } from './api'
 
 const schema = z
@@ -41,6 +41,8 @@ export default function ChangePasswordDialog({ open, onClose, onChanged }: Props
   const [error, setError] = useState<string | null>(null)
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: emptyForm })
   const errors = form.formState.errors
+  const newPassword = useWatch({ control: form.control, name: 'password' }) ?? ''
+  const confirmPassword = useWatch({ control: form.control, name: 'password_confirmation' }) ?? ''
 
   const close = () => {
     form.reset(emptyForm)
@@ -87,24 +89,24 @@ export default function ChangePasswordDialog({ open, onClose, onChanged }: Props
               })}
             >
               <FormField label="Current password" htmlFor="current_password" error={errors.current_password?.message}>
-                <Input
+                <PasswordInput
                   id="current_password"
-                  type="password"
                   autoComplete="current-password"
                   autoFocus
                   {...form.register('current_password')}
                 />
               </FormField>
               <FormField label="New password" htmlFor="password" error={errors.password?.message}>
-                <Input id="password" type="password" autoComplete="new-password" {...form.register('password')} />
+                <PasswordInput id="password" autoComplete="new-password" {...form.register('password')} />
               </FormField>
+              <PasswordStrength password={newPassword} />
               <FormField label="New password again" htmlFor="password_confirmation" error={errors.password_confirmation?.message}>
-                <Input
+                <PasswordInput
                   id="password_confirmation"
-                  type="password"
                   autoComplete="new-password"
                   {...form.register('password_confirmation')}
                 />
+                <PasswordMatch password={newPassword} confirmation={confirmPassword} />
               </FormField>
 
               <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

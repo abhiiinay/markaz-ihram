@@ -1,5 +1,5 @@
 export type Subject = 'arabic' | 'malayalam' | 'english' | 'arithmetic'
-export type TrainingStatus = 'in_progress' | 'completed' | 'discontinued'
+export type TrainingStatus = 'in_progress' | 'review' | 'completed' | 'discontinued'
 export type SignatureSlot = 'remediator' | 'parent' | 'chief_remediator' | 'coordinator' | 'head_of_department'
 
 /** In the order of the paper Assessment Form. */
@@ -17,6 +17,7 @@ export const isLanguage = (subject: Subject): boolean => subject !== 'arithmetic
 
 export const trainingStatusLabels: Record<TrainingStatus, string> = {
   in_progress: 'In progress',
+  review: 'In review',
   completed: 'Completed',
   discontinued: 'Discontinued',
 }

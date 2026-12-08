@@ -8,6 +8,7 @@ use App\Models\CounselingClient;
 use App\Models\RemedialAssessment;
 use App\Models\RemedialStudent;
 use App\Models\TrainingRecord;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -57,7 +58,7 @@ class DeleteController extends Controller
         $this->requireAdmin($request);
 
         $validated = $request->validate([
-            'type' => ['nullable', Rule::in(['counseling-clients', 'remedial-students', 'training-records'])],
+            'type' => ['nullable', Rule::in(['counseling-clients', 'remedial-students', 'training-records', 'staff-accounts'])],
         ]);
         $type = $validated['type'] ?? 'counseling-clients';
 
@@ -65,6 +66,7 @@ class DeleteController extends Controller
             'counseling-clients' => $this->listDeletedClients(),
             'remedial-students' => $this->listDeletedStudents(),
             'training-records' => $this->listDeletedTraining(),
+            'staff-accounts' => $this->listDeletedStaff(),
         };
 
         return response()->json(['data' => $items]);
@@ -83,6 +85,7 @@ class DeleteController extends Controller
                 TrainingRecord::onlyTrashed()->where('student_id', $student->id)->restore();
             }),
             'training-records' => TrainingRecord::onlyTrashed()->findOrFail($id)->restore(),
+            'staff-accounts' => User::onlyTrashed()->findOrFail($id)->restore(),
             default => abort(404),
         };
 
@@ -128,6 +131,26 @@ class DeleteController extends Controller
                 'number' => $s->reg_no,
                 'name' => $s->name,
                 'deleted_at' => $s->deleted_at?->toIso8601String(),
+                'deleted_by' => $log?->causer?->name,
+                'reason' => $log?->getProperty('reason'),
+            ];
+        })->values()->all();
+    }
+
+    private function listDeletedStaff(): array
+    {
+        $staff = User::onlyTrashed()->orderByDesc('deleted_at')->get();
+        $logs = $this->deleteLogsFor(User::class, $staff->pluck('id')->all());
+
+        return $staff->map(function (User $u) use ($logs) {
+            $log = $logs->get($u->id);
+
+            return [
+                'id' => $u->id,
+                'type' => 'staff-accounts',
+                'number' => $u->email,
+                'name' => $u->name,
+                'deleted_at' => $u->deleted_at?->toIso8601String(),
                 'deleted_by' => $log?->causer?->name,
                 'reason' => $log?->getProperty('reason'),
             ];

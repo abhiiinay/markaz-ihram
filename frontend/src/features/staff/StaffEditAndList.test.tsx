@@ -7,7 +7,7 @@ import type { User } from '@/lib/api'
 import StaffFormPage from './StaffFormPage'
 import StaffListPage from './StaffListPage'
 import StaffDetailPage from './StaffDetailPage'
-import { getStaff, getStaffCounts, listStaff, setStaffActive, updateStaff, uploadStaffPhoto } from './api'
+import { deleteStaff, getStaff, getStaffCounts, listStaff, setStaffActive, updateStaff, uploadStaffPhoto } from './api'
 
 vi.mock('./api', () => ({
   createStaff: vi.fn(),
@@ -16,6 +16,7 @@ vi.mock('./api', () => ({
   listStaff: vi.fn(),
   updateStaff: vi.fn(),
   setStaffActive: vi.fn(),
+  deleteStaff: vi.fn(),
   sendStaffPasswordReset: vi.fn(),
   uploadStaffPhoto: vi.fn(),
   deleteStaffPhoto: vi.fn(),
@@ -252,4 +253,16 @@ test('uses the same modal on the details page', async () => {
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Deactivate' }))
 
   expect(setStaffActive).toHaveBeenCalledWith(5, false)
+})
+
+test('deletes a staff member from the list after confirmation', async () => {
+  vi.mocked(deleteStaff).mockResolvedValue()
+  const user = userEvent.setup()
+  renderAt('/staff')
+
+  await user.click(await screen.findByRole('button', { name: 'Delete Aby Thomas' }))
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+
+  expect(deleteStaff).toHaveBeenCalledWith(5)
 })

@@ -16,7 +16,7 @@ import { getQueue, listTeachers, listTraining, startTraining, type QueueItem, ty
 import { SubjectPill, TrainingStatusPill } from './components'
 import { subjectLabels, subjects, trainingStatusLabels, type TrainingStatus } from './options'
 
-const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'completed', 'discontinued', 'all']
+const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'review', 'completed', 'discontinued', 'all']
 
 /**
  * Training: first the students waiting to start (subjects an assessment marked

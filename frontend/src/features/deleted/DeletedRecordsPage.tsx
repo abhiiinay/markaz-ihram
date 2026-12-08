@@ -12,6 +12,7 @@ const tabs: { type: DeletedType; label: string }[] = [
   { type: 'counseling-clients', label: 'Counseling clients' },
   { type: 'remedial-students', label: 'Remedial students' },
   { type: 'training-records', label: 'Training records' },
+  { type: 'staff-accounts', label: 'Staff accounts' },
 ]
 
 export default function DeletedRecordsPage() {
@@ -31,6 +32,7 @@ export default function DeletedRecordsPage() {
       await queryClient.invalidateQueries({ queryKey: ['deleted'] })
       await queryClient.invalidateQueries({ queryKey: ['counseling'] })
       await queryClient.invalidateQueries({ queryKey: ['remedial'] })
+      await queryClient.invalidateQueries({ queryKey: ['staff'] })
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       setError(null)
       setNotice(`Restored ${item.name}.`)

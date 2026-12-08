@@ -60,6 +60,10 @@ export async function setStaffActive(id: number, isActive: boolean): Promise<Use
   return data.data
 }
 
+export async function deleteStaff(id: number): Promise<void> {
+  await api.delete(`/api/users/${id}`)
+}
+
 export async function sendStaffPasswordReset(id: number): Promise<string> {
   const { data } = await api.post<{ message: string }>(`/api/users/${id}/password-reset`)
   return data.message

@@ -21,7 +21,6 @@ import {
 import { api, logout, type Role } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
-import { getDashboard } from '@/features/dashboard/api'
 import Avatar from '@/components/Avatar'
 import BrandLogo from '@/components/BrandLogo'
 import { Button } from '@/components/ui/button'
@@ -184,67 +183,56 @@ function GlobalSearch({ role }: { role: Role }) {
   )
 }
 
+type NotificationItem = {
+  id: string
+  title: string
+  subtitle: string
+  to: string
+  at: string | null
+  tone: 'default' | 'warning' | 'danger' | 'success'
+}
+
+const toneDotClass: Record<NotificationItem['tone'], string> = {
+  default: 'bg-primary',
+  warning: 'bg-amber-500',
+  danger: 'bg-red-600',
+  success: 'bg-green-600',
+}
+
+function readSeenIds(key: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+  } catch {
+    return new Set()
+  }
+}
+
 function NotificationBell() {
+  const me = useMe()
   const [open, setOpen] = useState(false)
-  const dashboard = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: getDashboard,
+  const storageKey = `markaz_notifications_seen_${me.data?.id ?? 'anon'}`
+  const [seenIds, setSeenIds] = useState<Set<string>>(() => readSeenIds(storageKey))
+
+  const notifications = useQuery({
+    queryKey: ['notifications', me.data?.id],
+    queryFn: async () => (await api.get<{ items: NotificationItem[] }>('/notifications')).data.items,
+    enabled: Boolean(me.data?.id),
     staleTime: 30_000,
+    refetchInterval: 60_000,
   })
 
-  const data = dashboard.data
-  const alerts: { id: string; title: string; subtitle: string; to: string }[] = []
+  const items = notifications.data ?? []
+  const unreadCount = items.filter((item) => !seenIds.has(item.id)).length
 
-  if (data?.role === 'admin') {
-    if (data.followups.overdue_count > 0) {
-      alerts.push({
-        id: 'overdue',
-        title: `${data.followups.overdue_count} overdue follow-up${data.followups.overdue_count === 1 ? '' : 's'}`,
-        subtitle: 'Counseling clients needing follow-up',
-        to: '/counseling',
-      })
-    }
-    if (data.training.needs_attention_count > 0) {
-      alerts.push({
-        id: 'attention',
-        title: `${data.training.needs_attention_count} training record${data.training.needs_attention_count === 1 ? '' : 's'} need attention`,
-        subtitle: 'Missed diary entries for working days',
-        to: '/training',
-      })
-    }
-  } else if (data?.role === 'psychologist') {
-    if (data.followups.overdue.length > 0) {
-      alerts.push({
-        id: 'overdue',
-        title: `${data.followups.overdue.length} overdue follow-up${data.followups.overdue.length === 1 ? '' : 's'}`,
-        subtitle: 'View or reschedule on Dashboard',
-        to: '/dashboard',
-      })
-    }
-    if (data.followups.today.length > 0) {
-      alerts.push({
-        id: 'today',
-        title: `${data.followups.today.length} follow-up${data.followups.today.length === 1 ? '' : 's'} due today`,
-        subtitle: 'Scheduled for today',
-        to: '/dashboard',
-      })
-    }
-  } else if (data?.role === 'teacher') {
-    if (data.counts.needs_attention > 0) {
-      alerts.push({
-        id: 'attention',
-        title: `${data.counts.needs_attention} training record${data.counts.needs_attention === 1 ? '' : 's'} need attention`,
-        subtitle: 'No diary entry for working days',
-        to: '/dashboard',
-      })
-    }
-    if (data.counts.waiting_for_training > 0) {
-      alerts.push({
-        id: 'waiting',
-        title: `${data.counts.waiting_for_training} subject${data.counts.waiting_for_training === 1 ? '' : 's'} waiting to start`,
-        subtitle: 'Ready to start remedial training',
-        to: '/training',
-      })
+  const markAllRead = () => {
+    const next = new Set(seenIds)
+    for (const item of items) next.add(item.id)
+    setSeenIds(next)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(next).slice(-100)))
+    } catch {
+      // Ignore storage errors in restricted environments.
     }
   }
 
@@ -260,33 +248,65 @@ function NotificationBell() {
         className="relative inline-flex size-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Bell className="size-4" aria-hidden="true" />
-        {alerts.length > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
-            {alerts.length}
+        {unreadCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+            {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-xl border bg-popover shadow-lg">
-          <div className="border-b px-3.5 py-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Notifications
+        <div className="absolute right-0 z-30 mt-2 w-80 overflow-hidden rounded-xl border bg-popover shadow-lg">
+          <div className="flex items-center justify-between border-b px-3.5 py-2.5">
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Notifications
+            </span>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={markAllRead}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Mark all read
+              </button>
+            )}
           </div>
-          {alerts.length === 0 ? (
-            <p className="px-3.5 py-4 text-sm text-muted-foreground">All caught up. No alerts right now.</p>
+          {notifications.isPending ? (
+            <p className="px-3.5 py-4 text-sm text-muted-foreground">Loading…</p>
+          ) : items.length === 0 ? (
+            <p className="px-3.5 py-4 text-sm text-muted-foreground">All caught up. No notifications right now.</p>
           ) : (
-            <div className="divide-y">
-              {alerts.map((alert) => (
-                <Link
-                  key={alert.id}
-                  to={alert.to}
-                  onClick={() => setOpen(false)}
-                  className="block px-3.5 py-2.5 transition-colors hover:bg-muted/60"
-                >
-                  <p className="text-sm font-medium text-foreground">{alert.title}</p>
-                  <p className="text-xs text-muted-foreground">{alert.subtitle}</p>
-                </Link>
-              ))}
+            <div className="max-h-96 divide-y overflow-y-auto">
+              {items.map((item) => {
+                const unread = !seenIds.has(item.id)
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    onClick={() => {
+                      const next = new Set(seenIds)
+                      next.add(item.id)
+                      setSeenIds(next)
+                      try {
+                        localStorage.setItem(storageKey, JSON.stringify(Array.from(next).slice(-100)))
+                      } catch {
+                        // Ignore storage errors.
+                      }
+                      setOpen(false)
+                    }}
+                    className={cn(
+                      'flex items-start gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-muted/60',
+                      unread && 'bg-accent/30',
+                    )}
+                  >
+                    <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', toneDotClass[item.tone])} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className={cn('text-sm text-foreground', unread ? 'font-semibold' : 'font-medium')}>{item.title}</p>
+                      <p className="text-xs text-muted-foreground">{item.subtitle}</p>
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           )}
         </div>

@@ -12,7 +12,7 @@ import type { DashboardTrainingItem, FollowupItem } from './api'
 type Tone = 'default' | 'danger' | 'warning'
 
 const toneClasses: Record<Tone, string> = {
-  default: 'border-border bg-card',
+  default: 'border-border bg-secondary/50',
   danger: 'border-red-200 bg-red-50/50',
   warning: 'border-amber-200 bg-amber-50/50',
 }
@@ -34,25 +34,87 @@ export function StatCard({
   iconClass?: string
 }) {
   const content = (
-    <div className={cn('flex min-h-20 items-center gap-3.5 rounded-xl border p-4 transition-colors', toneClasses[tone], to && 'hover:bg-accent/50')}>
+    <div
+      className={cn(
+        'flex min-h-32 flex-col justify-between gap-5 rounded-2xl border p-5 transition-colors',
+        toneClasses[tone],
+        to && 'hover:border-primary/40 hover:bg-accent',
+      )}
+    >
       {Icon && (
-        <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary', iconClass)}>
-          <Icon className="size-[22px]" aria-hidden="true" />
+        <span className={cn('flex size-10 items-center justify-center rounded-xl bg-accent text-primary', iconClass)}>
+          <Icon className="size-5" aria-hidden="true" />
         </span>
       )}
       <div>
-        <p className="text-2xl font-bold tabular-nums">{value}</p>
-        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-4xl leading-none font-bold tabular-nums">{value}</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">{label}</p>
       </div>
     </div>
   )
 
   return to ? (
-    <Link to={to} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link to={to} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {content}
     </Link>
   ) : (
     content
+  )
+}
+
+/** The big tile at the top of the dashboard: one headline number on the brand gradient, with room for small links underneath. */
+export function HeroStat({
+  title,
+  icon: Icon,
+  value,
+  label,
+  to,
+  children,
+}: {
+  title: string
+  icon: LucideIcon
+  value: number
+  label: string
+  to: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="flex min-h-64 flex-col justify-between gap-6 rounded-2xl bg-linear-to-br from-[#0B6FB8] to-[#0A2E52] p-6 text-white sm:col-span-2 lg:row-span-2">
+      <div className="flex items-center gap-2.5 font-semibold">
+        <Icon className="size-6" aria-hidden="true" />
+        {title}
+      </div>
+      <Link to={to} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white">
+        <p className="text-7xl leading-none font-bold tabular-nums">{value}</p>
+        <p className="mt-2 text-lg">{label}</p>
+      </Link>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  )
+}
+
+/** A round progress meter with the percentage in the middle. */
+export function ProgressRing({ pct, size = 76 }: { pct: number; size?: number }) {
+  const radius = 29
+  const circumference = 2 * Math.PI * radius
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 72 72" className="size-full -rotate-90" aria-hidden="true">
+        <circle cx="36" cy="36" r={radius} fill="none" strokeWidth="7" className="stroke-accent" />
+        <circle
+          cx="36"
+          cy="36"
+          r={radius}
+          fill="none"
+          strokeWidth="7"
+          strokeLinecap="round"
+          className="stroke-primary transition-all"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - Math.min(Math.max(pct, 0), 100) / 100)}
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-sm font-bold tabular-nums">{pct}%</span>
+    </div>
   )
 }
 
@@ -74,7 +136,7 @@ export function DashboardSection({
   children: ReactNode
 }) {
   return (
-    <section className={cn('rounded-xl border bg-card', tone === 'danger' && 'border-red-200', tone === 'warning' && 'border-amber-200')}>
+    <section className={cn('rounded-2xl border bg-card', tone === 'danger' && 'border-red-200', tone === 'warning' && 'border-amber-200')}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold">{title}</h2>

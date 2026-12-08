@@ -30,7 +30,7 @@ export default function AuthLayout({ title, subtitle, children }: Props) {
         />
       </aside>
 
-      <main className="flex flex-1 items-center justify-center p-6 md:p-8">
+      <main className="flex flex-1 items-center justify-center bg-[#F3F7FB] p-6 md:p-8">
         <div className="w-full max-w-sm">
           <div className="mb-6 flex items-center gap-3 md:hidden">
             <BrandLogo size={44} className="border" />

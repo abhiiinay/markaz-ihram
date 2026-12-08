@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, Mail, Pencil, Phone, Plus, Search, Users } from 'lucide-react'
+import { Clock, Mail, Pencil, Phone, Plus, Search, Trash2, Users } from 'lucide-react'
 import { getErrorMessage, type Role, type User } from '@/lib/api'
 import { roleLabels, staffGenderLabels, useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
@@ -12,7 +12,7 @@ import StatusPill from '@/components/StatusPill'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { getStaffCounts, listStaff, setStaffActive, type StaffFilters } from './api'
+import { deleteStaff, getStaffCounts, listStaff, setStaffActive, type StaffFilters } from './api'
 
 const roles = Object.keys(roleLabels) as Role[]
 
@@ -58,10 +58,12 @@ export default function StaffListPage() {
   const notice = (location.state as { notice?: string } | null)?.notice
   const me = useMe()
   const queryClient = useQueryClient()
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(notice ?? null)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   // The person the admin is about to deactivate; the modal is open while this is set.
   const [deactivating, setDeactivating] = useState<User | null>(null)
+  const [deleting, setDeleting] = useState<User | null>(null)
   const [filters, setFilters] = useState<StaffFilters>({ q: '', status: '', role: '', page: 1 })
 
   // Search as you type, after a short pause.
@@ -83,6 +85,17 @@ export default function StaffListPage() {
   const toggle = useMutation({
     mutationFn: ({ user, active }: { user: User; active: boolean }) => setStaffActive(user.id, active),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }),
+    onError: (e) => setError(getErrorMessage(e)),
+  })
+
+  const remove = useMutation({
+    mutationFn: (user: User) => deleteStaff(user.id),
+    onSuccess: async (_data, user) => {
+      await queryClient.invalidateQueries({ queryKey: ['staff'] })
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      setError(null)
+      setNoticeMessage(`Deleted ${user.name}.`)
+    },
     onError: (e) => setError(getErrorMessage(e)),
   })
 
@@ -112,6 +125,18 @@ export default function StaffListPage() {
           setDeactivating(null)
         }}
       />
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete ${deleting?.name ?? ''}?`}
+        description="This moves their staff account to Deleted records. You can restore it later."
+        confirmLabel="Delete"
+        destructive
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting)
+          setDeleting(null)
+        }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
@@ -128,7 +153,7 @@ export default function StaffListPage() {
         </Link>
       </div>
 
-      {notice && <SuccessNotice>{notice}</SuccessNotice>}
+      {noticeMessage && <SuccessNotice>{noticeMessage}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
       <div className="space-y-3 rounded-xl border bg-card p-3.5 shadow-xs">
@@ -199,8 +224,12 @@ export default function StaffListPage() {
                   <StaffCard
                     user={user}
                     isSelf={user.id === me.data?.id}
-                    busy={toggle.isPending}
+                    busy={toggle.isPending || remove.isPending}
                     onToggle={() => changeStatus(user)}
+                    onDelete={() => {
+                      setError(null)
+                      setDeleting(user)
+                    }}
                   />
                 </li>
               ))}
@@ -248,11 +277,13 @@ function StaffCard({
   isSelf,
   busy,
   onToggle,
+  onDelete,
 }: {
   user: User
   isSelf: boolean
   busy: boolean
   onToggle: () => void
+  onDelete: () => void
 }) {
   return (
     <article
@@ -317,16 +348,29 @@ function StaffCard({
           Edit
         </Link>
         {!isSelf && (
-          <Button
-            size="sm"
-            className="flex-1"
-            variant={user.is_active ? 'destructive' : 'outline'}
-            disabled={busy}
-            aria-label={`${user.is_active ? 'Deactivate' : 'Activate'} ${user.name}`}
-            onClick={onToggle}
-          >
-            {user.is_active ? 'Deactivate' : 'Activate'}
-          </Button>
+          <>
+            <Button
+              size="sm"
+              className="flex-1"
+              variant={user.is_active ? 'destructive' : 'outline'}
+              disabled={busy}
+              aria-label={`${user.is_active ? 'Deactivate' : 'Activate'} ${user.name}`}
+              onClick={onToggle}
+            >
+              {user.is_active ? 'Deactivate' : 'Activate'}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              aria-label={`Delete ${user.name}`}
+              title={`Delete ${user.name}`}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={onDelete}
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+            </Button>
+          </>
         )}
       </div>
     </article>
