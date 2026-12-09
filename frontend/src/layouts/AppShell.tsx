@@ -175,12 +175,31 @@ function readSeenIds(key: string): Set<string> {
 function NotificationBell() {
   const me = useMe()
   const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
   const storageKey = `markaz_notifications_seen_${me.data?.id ?? 'anon'}`
   const [seenIds, setSeenIds] = useState<Set<string>>(() => readSeenIds(storageKey))
 
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
   const notifications = useQuery({
     queryKey: ['notifications', me.data?.id],
-    queryFn: async () => (await api.get<{ items: NotificationItem[] }>('/notifications')).data.items,
+    queryFn: async () => (await api.get<{ items: NotificationItem[] }>('/api/notifications')).data.items,
     enabled: Boolean(me.data?.id),
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -201,13 +220,11 @@ function NotificationBell() {
   }
 
   return (
-    <div
-      className="relative"
-      onMouseLeave={() => setOpen(false)}
-    >
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         aria-label="Notifications"
+        aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className="relative inline-flex size-11 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >

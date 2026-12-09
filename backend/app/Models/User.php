@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Notifications\QueuedResetPassword;
 use App\Observers\StaffActivityObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Support\Str;
@@ -42,6 +43,15 @@ class User extends Authenticatable
                 $user->slug = $slug;
             }
         });
+    }
+
+    /**
+     * Password emails (forgotten password, or a new account's first password)
+     * are sent from the queue. Run `php artisan queue:work` to send them.
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new QueuedResetPassword($token));
     }
 
     public function resolveRouteBinding($value, $field = null): ?self

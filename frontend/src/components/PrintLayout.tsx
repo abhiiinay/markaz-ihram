@@ -56,23 +56,23 @@ export default function PrintLayout({
 
   return (
     <div className="space-y-5 print:space-y-0">
-      <div className="mx-auto flex max-w-[210mm] flex-wrap items-start justify-between gap-4 print:hidden">
-        <div>
-          <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {backLabel}
-          </Link>
-          <h1 className="mt-1.5 text-xl font-semibold tracking-tight">{title}</h1>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <Button type="button" size="lg" disabled={preparing || printing} onClick={handlePrint}>
+      <div className="mx-auto max-w-[210mm] space-y-1.5 print:hidden">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {backLabel}
+            </Link>
+            <h1 className="mt-1 truncate text-xl font-semibold tracking-tight">{title}</h1>
+          </div>
+          <Button type="button" size="lg" className="shrink-0" disabled={preparing || printing} onClick={handlePrint}>
             <Download aria-hidden="true" />
             {preparing ? 'Preparing…' : 'Save as PDF'}
           </Button>
-          <p className="text-right text-xs text-muted-foreground">
-            In the print window, choose &apos;Save as PDF&apos;, and under More settings untick &apos;Headers and footers&apos;.
-          </p>
         </div>
+        <p className="text-xs text-muted-foreground">
+          In the print window, choose &apos;Save as PDF&apos;, and under More settings untick &apos;Headers and footers&apos;.
+        </p>
       </div>
 
       <div className="mx-auto max-w-[210mm] rounded-xl border bg-white p-6 shadow-xs sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">

@@ -24,7 +24,6 @@ import NarrativeForm, { type FieldDef } from './NarrativeForm'
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad'
 import Signatures, { textToSignatureBlob } from './Signatures'
 import { isLanguage, subjectLabels } from './options'
-import { downloadTrainingPdf } from './trainingPdf'
 
 const registrationFields = (language: boolean): FieldDef[] => [
   { name: 'started_on', label: 'Date of admission', date: true },
@@ -212,10 +211,6 @@ export default function TrainingPage() {
           Training
         </Link>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" aria-label="Download PDF" onClick={() => downloadTrainingPdf(training)}>
-            <Download aria-hidden="true" />
-            Save
-          </Button>
           <Link to={`/training/${training.id}/print`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <Printer aria-hidden="true" />
             Print

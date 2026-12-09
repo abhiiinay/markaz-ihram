@@ -17,8 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import ReasonDialog from '@/components/ReasonDialog'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { deleteClient, getClient, listSessions, rescheduleFollowup, setClientStatus, type Client } from './api'
-import { downloadCounselingPdf } from './counselingPdf'
+import { deleteClient, getClient, rescheduleFollowup, setClientStatus, type Client } from './api'
 import { addDays } from './followups'
 import { FamilyTreeView } from './FamilyTree'
 import { FollowupBadge, SessionsSection } from './Sessions'
@@ -133,7 +132,6 @@ export default function CounselingClientPage() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [closingCase, setClosingCase] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [savingPdf, setSavingPdf] = useState(false)
   const [rescheduleOpen, setRescheduleOpen] = useState(() => searchParams.get('reschedule') === '1')
   const [followupDate, setFollowupDate] = useState('')
   const [followupReason, setFollowupReason] = useState('')
@@ -226,21 +224,6 @@ export default function CounselingClientPage() {
     ? nextFollowupDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
     : ''
 
-  const handleDownloadPdf = async () => {
-    setSavingPdf(true)
-    try {
-      const sessions = await queryClient.fetchQuery({
-        queryKey: ['counseling', 'sessions', c.id],
-        queryFn: () => listSessions(c.id),
-      })
-      downloadCounselingPdf(c, sessions)
-    } catch (e) {
-      setError(getErrorMessage(e))
-    } finally {
-      setSavingPdf(false)
-    }
-  }
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -249,17 +232,6 @@ export default function CounselingClientPage() {
           Counseling clients
         </Link>
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="Download PDF"
-            disabled={savingPdf}
-            onClick={() => void handleDownloadPdf()}
-          >
-            <Download aria-hidden="true" />
-            {savingPdf ? 'Saving…' : 'Save'}
-          </Button>
           <Link to={`/counseling/${c.id}/print`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <Printer aria-hidden="true" />
             Print

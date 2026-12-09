@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\QueuedResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -107,7 +107,7 @@ it('creates a staff account and emails a set-password link', function () {
 
     $staff = User::where('email', 'fathima@markaz.test')->firstOrFail();
 
-    Notification::assertSentTo($staff, ResetPassword::class, function (ResetPassword $notification) use ($staff) {
+    Notification::assertSentTo($staff, QueuedResetPassword::class, function (QueuedResetPassword $notification) use ($staff) {
         return str_contains($notification->toMail($staff)->actionUrl, '/reset-password?token=');
     });
 });
@@ -234,7 +234,7 @@ it('lets the admin send a password reset link', function () {
 
     $this->actingAs($admin)->postJson("/api/users/{$staff->id}/password-reset")->assertOk();
 
-    Notification::assertSentTo($staff, ResetPassword::class);
+    Notification::assertSentTo($staff, QueuedResetPassword::class);
 });
 
 it('gives the same forgot-password answer for unknown emails', function () {
@@ -252,7 +252,7 @@ it('lets staff choose a new password from the emailed link', function () {
     $this->postJson('/api/forgot-password', ['email' => 'teacher@markaz.test'])->assertOk();
 
     $token = null;
-    Notification::assertSentTo($staff, ResetPassword::class, function (ResetPassword $notification) use (&$token) {
+    Notification::assertSentTo($staff, QueuedResetPassword::class, function (QueuedResetPassword $notification) use (&$token) {
         $token = $notification->token;
 
         return true;

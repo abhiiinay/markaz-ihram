@@ -62,6 +62,13 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Used by the nightly backup. On Windows (WAMP) point this at the folder that
+            // holds mysqldump.exe, e.g. C:/wamp64/bin/mysql/mysql8.4.7/bin
+            'dump' => [
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH', ''),
+                'use_single_transaction',
+                'timeout' => 300,
+            ],
         ],
 
         'mariadb' => [
@@ -82,6 +89,13 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Used by the nightly backup. On Windows (WAMP) point this at the folder that
+            // holds mysqldump.exe, e.g. C:/wamp64/bin/mysql/mysql8.4.7/bin
+            'dump' => [
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH', ''),
+                'use_single_transaction',
+                'timeout' => 300,
+            ],
         ],
 
         'pgsql' => [

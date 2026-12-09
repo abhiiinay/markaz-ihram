@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="BACKUP_DISKS" value="backups"/>
+        <env name="BACKUP_NAME" value="markaz-ihram"/>
+        <env name="TEACHER_REMINDERS" value="true"/>
+        <env name="TEACHER_REMINDER_TIME" value="16:00"/>
+        <env name="PSYCHOLOGIST_REMINDERS" value="true"/>
+        <env name="PSYCHOLOGIST_REMINDER_TIME" value="08:00"/>
     </php>
 </phpunit>

@@ -47,6 +47,15 @@ return [
             'report' => false,
         ],
 
+        // Nightly backups (spatie/laravel-backup). For production, also send
+        // them off the server: add a second disk and list it in BACKUP_DISKS.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
