@@ -300,7 +300,7 @@ export default function AppShell() {
 
   return (
     <div className="min-h-svh md:flex">
-      <aside className="sticky top-0 hidden h-svh w-62 shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar p-3.5 text-sidebar-foreground md:flex">
+      <aside className="sticky top-0 hidden h-svh w-62 shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar p-3.5 text-sidebar-foreground md:flex print:hidden">
         <Link to="/dashboard" className="mb-4 flex items-center gap-3 rounded-lg px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <BrandLogo size={44} />
           <span>
@@ -412,8 +412,8 @@ export default function AppShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
-        <header className="flex items-center gap-3 bg-sidebar px-4 py-2.5 text-sidebar-foreground md:hidden">
+      <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 print:pb-0">
+        <header className="flex items-center gap-3 bg-sidebar px-4 py-2.5 text-sidebar-foreground md:hidden print:hidden">
           <BrandLogo size={36} />
           <p className="font-bold whitespace-nowrap text-white">Markaz IHRAM</p>
           <Link to="/profile" aria-label="Your profile" className="ml-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
@@ -429,7 +429,7 @@ export default function AppShell() {
             Log out
           </Button>
         </header>
-        <header className="hidden items-center justify-between gap-4 border-b bg-card px-8 py-3 md:flex">
+        <header className="hidden items-center justify-between gap-4 border-b bg-card px-8 py-3 md:flex print:hidden">
           <GlobalSearch role={user.role} />
           <div className="flex items-center gap-3">
             <IndiaClock />
@@ -471,12 +471,12 @@ export default function AppShell() {
           </div>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-8">
+        <main className="flex-1 p-4 md:p-8 print:p-0">
           <Outlet />
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
         {bottom.map((item) => (
           <NavLink
             key={item.to}

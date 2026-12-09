@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Download } from 'lucide-react'
+import { ArrowLeft, Download } from 'lucide-react'
 import { useMe } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
-import { Button, buttonVariants } from '@/components/ui/button'
-import IdleTimeout from '@/components/IdleTimeout'
+import { Button } from '@/components/ui/button'
 
 type Props = {
   backTo: string
@@ -56,32 +55,29 @@ export default function PrintLayout({
   const userName = me.data?.name ?? 'Staff'
 
   return (
-    <div className="min-h-svh bg-muted/40 pb-10 print:min-h-0 print:bg-white print:pb-0">
-      <IdleTimeout />
-
-      <header className="sticky top-0 z-20 border-b bg-background px-4 py-3 print:hidden">
-        <div className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link to={backTo} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              ← {backLabel}
-            </Link>
-            <h1 className="truncate font-semibold">{title}</h1>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <Button type="button" size="lg" disabled={preparing || printing} onClick={handlePrint}>
-              <Download aria-hidden="true" />
-              {preparing ? 'Preparing…' : 'Save as PDF'}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              In the print window, choose &apos;Save as PDF&apos;, and under More settings untick &apos;Headers and footers&apos;.
-            </p>
-          </div>
+    <div className="space-y-5 print:space-y-0">
+      <div className="mx-auto flex max-w-[210mm] flex-wrap items-start justify-between gap-4 print:hidden">
+        <div>
+          <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {backLabel}
+          </Link>
+          <h1 className="mt-1.5 text-xl font-semibold tracking-tight">{title}</h1>
         </div>
-      </header>
+        <div className="flex flex-col items-end gap-1">
+          <Button type="button" size="lg" disabled={preparing || printing} onClick={handlePrint}>
+            <Download aria-hidden="true" />
+            {preparing ? 'Preparing…' : 'Save as PDF'}
+          </Button>
+          <p className="text-right text-xs text-muted-foreground">
+            In the print window, choose &apos;Save as PDF&apos;, and under More settings untick &apos;Headers and footers&apos;.
+          </p>
+        </div>
+      </div>
 
-      <main className="mx-auto mt-6 max-w-[210mm] bg-white p-6 shadow-sm sm:p-10 print:mt-0 print:max-w-none print:p-0 print:shadow-none">
+      <div className="mx-auto max-w-[210mm] rounded-xl border bg-white p-6 shadow-xs sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         {children}
-      </main>
+      </div>
 
       <footer className="hidden print:fixed print:inset-x-0 print:bottom-0 print:block print:border-t print:border-neutral-300 print:bg-white print:pt-1 print:text-[8pt] print:text-neutral-600">
         Confidential · Printed by {userName} on {printedAt} · Markaz IHRAM

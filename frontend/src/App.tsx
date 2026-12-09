@@ -43,12 +43,6 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route element={<RequireAuth />}>
-        <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
-          <Route path="/counseling/:id/print" element={<CounselingPrintPage />} />
-        </Route>
-        <Route element={<RequireAuth roles={['admin', 'teacher']} />}>
-          <Route path="/training/:id/print" element={<TrainingPrintPage />} />
-        </Route>
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
            <Route path="/profile" element={<ProfilePage />} />
@@ -69,6 +63,7 @@ export default function App() {
             <Route path="/counseling/new" element={<CounselingFormPage />} />
             <Route path="/counseling/:id" element={<CounselingClientPage />} />
             <Route path="/counseling/:id/edit" element={<CounselingFormPage />} />
+            <Route path="/counseling/:id/print" element={<CounselingPrintPage />} />
             <Route path="/counseling/:id/sessions/new" element={<SessionFormPage />} />
             <Route path="/counseling/:id/sessions/:sessionId/edit" element={<SessionFormPage />} />
           </Route>
@@ -81,6 +76,7 @@ export default function App() {
             <Route path="/training" element={<TrainingListPage key="active" />} />
             <Route path="/training/completed" element={<TrainingListPage key="completed" completed />} />
             <Route path="/training/:id" element={<TrainingPage />} />
+            <Route path="/training/:id/print" element={<TrainingPrintPage />} />
           </Route>
         </Route>
       </Route>
