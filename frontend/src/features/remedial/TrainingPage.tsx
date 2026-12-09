@@ -228,30 +228,45 @@ export default function TrainingPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[290px_1fr]">
         <aside className="space-y-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
-          <div className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-start gap-3.5">
+          <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+            <div className="flex items-center gap-3.5">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-base font-semibold text-primary">
                 {initials}
               </span>
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 space-y-1.5">
                 <h1 className="text-lg font-semibold leading-tight tracking-tight">{training.student.name}</h1>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <SubjectPill subject={training.subject} />
                   <TrainingStatusPill status={training.status} />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-mono">{training.student.reg_no}</span>
-                  {training.teacher && ` · Teacher: ${training.teacher.name}`}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Started {formatDate(training.started_on)}
-                  {training.completed_at && ` · Completed ${formatDateTime(training.completed_at)}`}
-                </p>
               </div>
             </div>
 
-            <div>
-              <Link to={`/assessments/${training.assessment_id}`} className="inline-block text-xs font-medium text-primary hover:underline">
+            <dl className="space-y-1.5 border-t pt-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Reg. No</dt>
+                <dd className="font-mono font-medium text-foreground">{training.student.reg_no}</dd>
+              </div>
+              {training.teacher && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Teacher</dt>
+                  <dd className="text-right font-medium text-foreground">{training.teacher.name}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Started</dt>
+                <dd className="text-right font-medium text-foreground">{formatDate(training.started_on)}</dd>
+              </div>
+              {training.completed_at && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Completed</dt>
+                  <dd className="text-right font-medium text-foreground">{formatDateTime(training.completed_at)}</dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="border-t pt-3">
+              <Link to={`/assessments/${training.assessment_id}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                 View the assessment <span aria-hidden="true">→</span>
               </Link>
             </div>
@@ -259,7 +274,7 @@ export default function TrainingPage() {
             <div className={isAdmin ? 'grid grid-cols-2 gap-2' : ''}>
               <Link
                 to={`/training/${training.id}/print`}
-                className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' })}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'w-full' }))}
               >
                 <Download aria-hidden="true" />
                 Save as PDF

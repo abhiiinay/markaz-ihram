@@ -24,17 +24,21 @@ export type NavItem = {
   excludes?: string[]
   /** If set, the phone's bottom bar shows this item only to these roles (the side menu shows it to all `roles`). */
   mobileRoles?: Role[]
+  /** Group heading shown above this item in the admin desktop sidebar. */
+  section?: string
 }
 
 export const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'psychologist', 'teacher'], end: true },
-  { to: '/staff', label: 'Staff', icon: Users, roles: ['admin'] },
-  { to: '/counseling', label: 'Counseling', shortLabel: 'Counsel', icon: MessageSquare, roles: ['admin', 'psychologist'], excludes: ['/counseling/completed'] },
+  { to: '/staff', label: 'Staff', icon: Users, roles: ['admin'], section: 'Team' },
+  { to: '/counseling', label: 'Counseling', shortLabel: 'Counsel', icon: MessageSquare, roles: ['admin', 'psychologist'], excludes: ['/counseling/completed'], section: 'Counseling' },
   // Clients whose counseling has finished. The admin's phone bar is already full, so it shows this one on computers only.
   { to: '/counseling/completed', label: 'Completed', icon: CircleCheckBig, roles: ['admin', 'psychologist'], mobileRoles: ['psychologist'] },
-  { to: '/assessments', label: 'Assessments', shortLabel: 'Assess', icon: ClipboardList, roles: ['admin', 'teacher'] },
-  { to: '/training', label: 'Training', icon: BookOpen, roles: ['admin', 'teacher'] },
-  { to: '/activity', label: 'Activity', icon: Activity, roles: ['admin'] },
+  { to: '/assessments', label: 'Assessments', shortLabel: 'Assess', icon: ClipboardList, roles: ['admin', 'teacher'], section: 'Remedial' },
+  { to: '/training', label: 'Training', icon: BookOpen, roles: ['admin', 'teacher'], excludes: ['/training/completed'] },
+  // Students whose training has finished. The admin's phone bar is already full, so it shows this one on computers only.
+  { to: '/training/completed', label: 'Completed', icon: CircleCheckBig, roles: ['admin', 'teacher'], mobileRoles: ['teacher'] },
+  { to: '/activity', label: 'Activity', icon: Activity, roles: ['admin'], section: 'System' },
   { to: '/deleted', label: 'Deleted records', shortLabel: 'Deleted', icon: Trash2, roles: ['admin'] },
   { to: '/settings', label: 'Settings', icon: SlidersHorizontal, roles: ['admin'] },
 ]

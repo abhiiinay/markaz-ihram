@@ -77,7 +77,9 @@ export default function App() {
             <Route path="/assessments/new" element={<AssessmentFormPage />} />
             <Route path="/assessments/:id" element={<AssessmentPage />} />
             <Route path="/assessments/:id/edit" element={<AssessmentFormPage />} />
-            <Route path="/training" element={<TrainingListPage />} />
+            {/* The keys keep the two lists from sharing state when you move between them. */}
+            <Route path="/training" element={<TrainingListPage key="active" />} />
+            <Route path="/training/completed" element={<TrainingListPage key="completed" completed />} />
             <Route path="/training/:id" element={<TrainingPage />} />
           </Route>
         </Route>

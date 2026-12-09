@@ -156,6 +156,8 @@ class TrainingRecord extends Model
                     ->where('name', 'like', $term)
                     ->orWhere('reg_no', 'like', $term)));
             })
+            // Finished training: the most recently completed first.
+            ->when($status === TrainingStatus::Completed->value, fn (Builder $q) => $q->orderByDesc('completed_at'))
             ->orderByDesc('started_on')
             ->orderByDesc('id');
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Download, Search } from 'lucide-react'
+import { BookOpen, CircleCheckBig, Download, Search } from 'lucide-react'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
@@ -22,9 +22,10 @@ const statuses: (TrainingStatus | 'all')[] = ['in_progress', 'review', 'complete
 /**
  * Training: first the students waiting to start (subjects an assessment marked
  * "needs remedial"), then the training records, in progress or completed.
+ * With `completed`, the same page shows only the students whose training has finished.
  */
-export default function TrainingListPage() {
-  usePageTitle('Training')
+export default function TrainingListPage({ completed = false }: { completed?: boolean }) {
+  usePageTitle(completed ? 'Completed training' : 'Training')
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -34,7 +35,7 @@ export default function TrainingListPage() {
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState<TrainingFilters>({ q: '', status: 'in_progress', subject: '', teacher_id: '', page: 1 })
+  const [filters, setFilters] = useState<TrainingFilters>({ q: '', status: completed ? 'completed' : 'in_progress', subject: '', teacher_id: '', page: 1 })
 
   const handleExport = async () => {
     setExporting(true)
@@ -55,7 +56,7 @@ export default function TrainingListPage() {
     return () => clearTimeout(timer)
   }, [search])
 
-  const queue = useQuery({ queryKey: ['remedial', 'queue'], queryFn: getQueue })
+  const queue = useQuery({ queryKey: ['remedial', 'queue'], queryFn: getQueue, enabled: !completed })
   const records = useQuery({
     queryKey: ['remedial', 'training', filters],
     queryFn: () => listTraining(filters),
@@ -79,12 +80,14 @@ export default function TrainingListPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-            <BookOpen className="size-[22px]" aria-hidden="true" />
+            {completed ? <CircleCheckBig className="size-[22px]" aria-hidden="true" /> : <BookOpen className="size-[22px]" aria-hidden="true" />}
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Training</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{completed ? 'Completed training' : 'Training'}</h1>
             <p className="text-sm text-muted-foreground">
-              Students an assessment marked as needing remedial wait here until their training is started.
+              {completed
+                ? 'Students whose remedial training has finished.'
+                : 'Students an assessment marked as needing remedial wait here until their training is started.'}
             </p>
           </div>
         </div>
@@ -97,6 +100,7 @@ export default function TrainingListPage() {
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
 
+      {!completed && (
       <section className="space-y-3" aria-label="Waiting to start">
         <h2 className="flex items-center gap-2 font-semibold">
           Waiting to start
@@ -147,11 +151,13 @@ export default function TrainingListPage() {
           </ul>
         )}
       </section>
+      )}
 
-      <section className="space-y-3" aria-label="Training records">
-        <h2 className="font-semibold">Training records</h2>
+      <section className="space-y-3" aria-label={completed ? 'Completed training records' : 'Training records'}>
+        {!completed && <h2 className="font-semibold">Training records</h2>}
 
         <div className="space-y-3 rounded-xl border bg-card p-3 shadow-xs">
+          {!completed && (
           <div className="flex flex-wrap gap-2">
             {statuses.map((status) => (
               <button
@@ -168,6 +174,7 @@ export default function TrainingListPage() {
               </button>
             ))}
           </div>
+          )}
 
           <div className={isAdmin ? 'grid gap-2.5 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2.5 sm:grid-cols-[1fr_auto]'}>
             <div className="relative">
@@ -223,7 +230,9 @@ export default function TrainingListPage() {
           <>
             {records.data.data.length === 0 ? (
               <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-xs">
-                No training records here yet.
+                {completed
+                  ? 'No completed training yet. A student appears here once their training is marked completed.'
+                  : 'No training records here yet.'}
               </p>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -248,7 +257,8 @@ export default function TrainingListPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Started {formatDate(t.started_on)}
-                        {t.last_entry_on && ` · Last entry ${formatDate(t.last_entry_on)}`}
+                        {completed && t.completed_at && ` · Completed ${formatDate(t.completed_at.slice(0, 10))}`}
+                        {!completed && t.last_entry_on && ` · Last entry ${formatDate(t.last_entry_on)}`}
                         {isAdmin && t.teacher && ` · ${t.teacher.name}`}
                       </p>
                     </Link>

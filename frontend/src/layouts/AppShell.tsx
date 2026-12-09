@@ -309,24 +309,87 @@ export default function AppShell() {
           </span>
         </Link>
 
-        {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              cn(
-                'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                isItemActive(item, isActive, pathname)
-                  ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-                  : 'hover:bg-white/10 hover:text-white',
-              )
-            }
-          >
-            <item.icon className="size-[18px]" aria-hidden="true" />
-            {item.label}
-          </NavLink>
-        ))}
+        {user.role === 'admin' ? (
+          <div className="space-y-3.5">
+            {items
+              .filter((item) => !item.section && item.to === '/dashboard')
+              .map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                      isItemActive(item, isActive, pathname)
+                        ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                        : 'hover:bg-white/10 hover:text-white',
+                    )
+                  }
+                >
+                  <item.icon className="size-[18px]" aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              ))}
+            {items
+              .reduce<{ section: string; entries: typeof items }[]>((groups, item) => {
+                if (item.to === '/dashboard') return groups
+                if (item.section) {
+                  groups.push({ section: item.section, entries: [item] })
+                } else if (groups.length > 0) {
+                  groups[groups.length - 1].entries.push(item)
+                }
+                return groups
+              }, [])
+              .map((group) => (
+                <div
+                  key={group.section}
+                  className="space-y-0.5 rounded-xl border border-white/10 bg-white/[0.04] p-1.5"
+                >
+                  <div className="px-2.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
+                    {group.section}
+                  </div>
+                  {group.entries.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex min-h-9 items-center gap-3 rounded-[9px] px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                          isItemActive(item, isActive, pathname)
+                            ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                            : 'hover:bg-white/10 hover:text-white',
+                        )
+                      }
+                    >
+                      <item.icon className="size-[17px]" aria-hidden="true" />
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+          </div>
+        ) : (
+          items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                  isItemActive(item, isActive, pathname)
+                    ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                    : 'hover:bg-white/10 hover:text-white',
+                )
+              }
+            >
+              <item.icon className="size-[18px]" aria-hidden="true" />
+              {item.label}
+            </NavLink>
+          ))
+        )}
 
         <div className="mt-auto space-y-2 border-t border-sidebar-border px-2 pt-3.5">
           <Link to="/profile" className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">

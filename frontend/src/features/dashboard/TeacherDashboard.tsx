@@ -68,7 +68,7 @@ function TrainingPanel({ data, today }: { data: TeacherDashboardData; today: str
       <PanelStats>
         <PanelStat value={data.counts.students} label="Students" to="/assessments" />
         <PanelStat value={data.counts.training_in_progress} label="In training" to="/training" />
-        <PanelStat value={data.counts.completed_this_month} label="Completed this month" to="/training" />
+        <PanelStat value={data.counts.completed_this_month} label="Completed this month" to="/training/completed" />
       </PanelStats>
 
       <div className="mx-5 mt-4 flex items-center gap-4 rounded-xl bg-muted/60 p-3.5">
@@ -234,7 +234,7 @@ export default function TeacherDashboard({ data }: { data: TeacherDashboardData 
               ? `${firstCompleted.student.name} · ${subjectLabels[firstCompleted.subject]}${andMore(data.counts.completed_this_month - 1)}`
               : 'None yet this month'
           }
-          to="/training"
+          to="/training/completed"
           tone="blue"
         />
       </NeedsActionCard>

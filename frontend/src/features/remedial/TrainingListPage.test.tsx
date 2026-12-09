@@ -31,7 +31,10 @@ const record = {
   teacher: { id: 7, name: 'Ustad Anwar' },
 }
 
-const routes = [{ path: '/training', element: <TrainingListPage /> }]
+const routes = [
+  { path: '/training', element: <TrainingListPage /> },
+  { path: '/training/completed', element: <TrainingListPage completed /> },
+]
 const stubs = { '/training/:id': 'The training record page' }
 
 beforeEach(() => {
@@ -97,4 +100,27 @@ test('says so when there are no records', async () => {
   vi.mocked(listTraining).mockResolvedValue({ data: [], meta: { ...meta, total: 0, from: null as never, to: null as never } })
   renderAt('/training', routes, stubs)
   expect(await screen.findByText('No training records here yet.')).toBeInTheDocument()
+})
+
+test('the completed page lists only finished training, with the date it was completed', async () => {
+  vi.mocked(listTraining).mockResolvedValue({
+    data: [{ ...record, status: 'completed' as const, completed_at: '2026-12-08T10:00:00+05:30' }],
+    meta,
+  })
+  renderAt('/training/completed', routes, stubs)
+
+  const card = await screen.findByRole('link', { name: /Aysha Fida/ })
+  expect(within(card).getByText(/Completed 8 Dec/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Completed training' })).toBeInTheDocument()
+  expect(listTraining).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }))
+  // No waiting list and no status pills here.
+  expect(getQueue).not.toHaveBeenCalled()
+  expect(screen.queryByRole('region', { name: 'Waiting to start' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'In progress' })).not.toBeInTheDocument()
+})
+
+test('says so when no training has been completed yet', async () => {
+  vi.mocked(listTraining).mockResolvedValue({ data: [], meta: { ...meta, total: 0, from: null as never, to: null as never } })
+  renderAt('/training/completed', routes, stubs)
+  expect(await screen.findByText(/No completed training yet/)).toBeInTheDocument()
 })
