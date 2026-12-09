@@ -1,23 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Activity,
-  Bell,
-  BookOpen,
-  ChevronDown,
-  ClipboardList,
-  Clock,
-  LayoutDashboard,
-  LogOut,
-  MessageSquare,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  User as UserIcon,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
+import { Bell, ChevronDown, Clock, LogOut, Search, User as UserIcon } from 'lucide-react'
 import { api, logout, type Role } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -25,27 +9,7 @@ import Avatar from '@/components/Avatar'
 import BrandLogo from '@/components/BrandLogo'
 import { Button } from '@/components/ui/button'
 import IdleTimeout from '@/components/IdleTimeout'
-
-type NavItem = {
-  to: string
-  label: string
-  /** A shorter name for the phone's bottom bar, where space is tight. */
-  shortLabel?: string
-  icon: LucideIcon
-  roles: Role[]
-  end?: boolean
-}
-
-const navItems: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'psychologist', 'teacher'], end: true },
-  { to: '/staff', label: 'Staff', icon: Users, roles: ['admin'] },
-  { to: '/counseling', label: 'Counseling', shortLabel: 'Counsel', icon: MessageSquare, roles: ['admin', 'psychologist'] },
-  { to: '/assessments', label: 'Assessments', shortLabel: 'Assess', icon: ClipboardList, roles: ['admin', 'teacher'] },
-  { to: '/training', label: 'Training', icon: BookOpen, roles: ['admin', 'teacher'] },
-  { to: '/activity', label: 'Activity', icon: Activity, roles: ['admin'] },
-  { to: '/deleted', label: 'Deleted records', shortLabel: 'Deleted', icon: Trash2, roles: ['admin'] },
-  { to: '/settings', label: 'Settings', icon: SlidersHorizontal, roles: ['admin'] },
-]
+import { bottomItems, isItemActive, sideItems } from './nav'
 
 const istFormatter = new Intl.DateTimeFormat('en-IN', {
   weekday: 'short',
@@ -320,6 +284,7 @@ export default function AppShell() {
   const me = useMe()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { pathname } = useLocation()
   const signOut = useMutation({
     mutationFn: logout,
     onSettled: () => {
@@ -330,7 +295,8 @@ export default function AppShell() {
 
   const user = me.data
   if (!user) return null
-  const items = navItems.filter((item) => item.roles.includes(user.role))
+  const items = sideItems(user.role)
+  const bottom = bottomItems(user.role)
 
   return (
     <div className="min-h-svh md:flex">
@@ -351,7 +317,9 @@ export default function AppShell() {
             className={({ isActive }) =>
               cn(
                 'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                isActive ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'hover:bg-white/10 hover:text-white',
+                isItemActive(item, isActive, pathname)
+                  ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                  : 'hover:bg-white/10 hover:text-white',
               )
             }
           >
@@ -446,7 +414,7 @@ export default function AppShell() {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-        {items.map((item) => (
+        {bottom.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -455,7 +423,7 @@ export default function AppShell() {
             className={({ isActive }) =>
               cn(
                 'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium',
-                isActive ? 'text-primary' : 'text-muted-foreground',
+                isItemActive(item, isActive, pathname) ? 'text-primary' : 'text-muted-foreground',
               )
             }
           >

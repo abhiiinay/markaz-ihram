@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Download, HeartHandshake, Plus, Search } from 'lucide-react'
+import { CircleCheckBig, Download, HeartHandshake, Plus, Search } from 'lucide-react'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
 import { useMe } from '@/lib/auth'
@@ -16,15 +16,18 @@ import { listClients, listPsychologists, type ClientFilters } from './api'
 import { caseStatusLabels, genderLabels } from './options'
 import { FollowupBadge, FollowupsPanel } from './Sessions'
 
-/** The client table: a psychologist's own clients, or everyone's for the admin. */
-export default function CounselingListPage() {
-  usePageTitle('Counseling')
+/**
+ * The client table: a psychologist's own clients, or everyone's for the admin.
+ * With `completed`, the same table shows only the clients whose counseling has finished (closed cases).
+ */
+export default function CounselingListPage({ completed = false }: { completed?: boolean }) {
+  usePageTitle(completed ? 'Completed counseling' : 'Counseling')
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
   const me = useMe()
   const isAdmin = me.data?.role === 'admin'
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState<ClientFilters>({ q: '', status: 'active', psychologist_id: '', page: 1 })
+  const [filters, setFilters] = useState<ClientFilters>({ q: '', status: completed ? 'closed' : 'active', psychologist_id: '', page: 1 })
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -54,6 +57,15 @@ export default function CounselingListPage() {
     placeholderData: keepPreviousData,
   })
 
+  // Search, then the status (not on the completed list) and the psychologist (admin only).
+  const filterColumns = 1 + (completed ? 0 : 1) + (isAdmin ? 1 : 0)
+  const filterGrid =
+    filterColumns === 1
+      ? 'grid gap-2.5'
+      : filterColumns === 2
+        ? 'grid gap-2.5 sm:grid-cols-[1fr_auto]'
+        : 'grid gap-2.5 sm:grid-cols-[1fr_auto_auto]'
+
   const psychologists = useQuery({
     queryKey: ['counseling', 'psychologists'],
     queryFn: listPsychologists,
@@ -65,11 +77,15 @@ export default function CounselingListPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-            <HeartHandshake className="size-[22px]" aria-hidden="true" />
+            {completed ? <CircleCheckBig className="size-[22px]" aria-hidden="true" /> : <HeartHandshake className="size-[22px]" aria-hidden="true" />}
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{isAdmin ? 'Counseling clients' : 'My clients'}</h1>
-            <p className="text-sm text-muted-foreground">Active cases, upcoming follow-ups, and session records</p>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {completed ? 'Completed counseling' : isAdmin ? 'Counseling clients' : 'My clients'}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {completed ? 'Clients whose counseling has finished' : 'Active cases, upcoming follow-ups, and session records'}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,20 +93,22 @@ export default function CounselingListPage() {
             <Download aria-hidden="true" />
             {exporting ? 'Preparing…' : 'Export to Excel'}
           </Button>
-          <Link to="/counseling/new" className={buttonVariants({ size: 'lg' })}>
-            <Plus aria-hidden="true" />
-            New client
-          </Link>
+          {!completed && (
+            <Link to="/counseling/new" className={buttonVariants({ size: 'lg' })}>
+              <Plus aria-hidden="true" />
+              New client
+            </Link>
+          )}
         </div>
       </div>
 
       {notice && <SuccessNotice>{notice}</SuccessNotice>}
       {exportError && <ErrorNotice>{exportError}</ErrorNotice>}
 
-      <FollowupsPanel />
+      {!completed && <FollowupsPanel />}
 
       <div className="rounded-xl border bg-card p-3 shadow-xs">
-        <div className={isAdmin ? 'grid gap-2.5 sm:grid-cols-[1fr_auto_auto]' : 'grid gap-2.5 sm:grid-cols-[1fr_auto]'}>
+        <div className={filterGrid}>
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -105,16 +123,18 @@ export default function CounselingListPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            aria-label="Status"
-            className={selectClass}
-            value={filters.status}
-            onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as ClientFilters['status'], page: 1 }))}
-          >
-            <option value="active">Active</option>
-            <option value="closed">Closed</option>
-            <option value="all">All</option>
-          </select>
+          {!completed && (
+            <select
+              aria-label="Status"
+              className={selectClass}
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value as ClientFilters['status'], page: 1 }))}
+            >
+              <option value="active">Active</option>
+              <option value="closed">Closed</option>
+              <option value="all">All</option>
+            </select>
+          )}
           {isAdmin && (
             <select
               aria-label="Psychologist"
@@ -147,19 +167,21 @@ export default function CounselingListPage() {
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="hidden px-4 py-3 font-medium md:table-cell">Phone</th>
                   {isAdmin && <th className="hidden px-4 py-3 font-medium sm:table-cell">Psychologist</th>}
-                  <th className="hidden px-4 py-3 font-medium lg:table-cell">Last activity</th>
-                  <th className="hidden px-4 py-3 font-medium md:table-cell">Next follow-up</th>
+                  <th className="hidden px-4 py-3 font-medium lg:table-cell">{completed ? 'Completed on' : 'Last activity'}</th>
+                  {!completed && <th className="hidden px-4 py-3 font-medium md:table-cell">Next follow-up</th>}
                   <th className="hidden px-4 py-3 font-medium lg:table-cell">Sessions</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
+                  {!completed && <th className="px-4 py-3 font-medium">Status</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {clients.data.data.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
-                      {filters.q || filters.psychologist_id || filters.status !== 'active'
+                      {filters.q || filters.psychologist_id || (!completed && filters.status !== 'active')
                         ? 'No clients match these filters.'
-                        : 'No clients yet. Use New client to enrol the first one.'}
+                        : completed
+                          ? 'No completed counseling yet. A client appears here once their case is closed.'
+                          : 'No clients yet. Use New client to enrol the first one.'}
                     </td>
                   </tr>
                 )}
@@ -179,21 +201,25 @@ export default function CounselingListPage() {
                     <td className="hidden px-4 py-3 tabular-nums md:table-cell">{client.phone}</td>
                     {isAdmin && <td className="hidden px-4 py-3 sm:table-cell">{client.psychologist.name}</td>}
                     <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{formatDate(client.last_activity_on)}</td>
-                    <td className="hidden px-4 py-3 md:table-cell">
-                      {client.status === 'active' && client.next_followup_on ? <FollowupBadge next={client.next_followup_on} /> : '—'}
-                    </td>
+                    {!completed && (
+                      <td className="hidden px-4 py-3 md:table-cell">
+                        {client.status === 'active' && client.next_followup_on ? <FollowupBadge next={client.next_followup_on} /> : '—'}
+                      </td>
+                    )}
                     <td className="hidden px-4 py-3 tabular-nums lg:table-cell">{client.sessions_count}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={
-                          client.status === 'active'
-                            ? 'inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
-                            : 'inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
-                        }
-                      >
-                        {caseStatusLabels[client.status]}
-                      </span>
-                    </td>
+                    {!completed && (
+                      <td className="px-4 py-3">
+                        <span
+                          className={
+                            client.status === 'active'
+                              ? 'inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800'
+                              : 'inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'
+                          }
+                        >
+                          {caseStatusLabels[client.status]}
+                        </span>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

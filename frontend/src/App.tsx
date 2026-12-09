@@ -63,7 +63,9 @@ export default function App() {
             <Route path="/staff/:id/edit" element={<StaffFormPage />} />
           </Route>
           <Route element={<RequireAuth roles={['admin', 'psychologist']} />}>
-            <Route path="/counseling" element={<CounselingListPage />} />
+            {/* The keys keep the two lists from sharing state when you move between them. */}
+            <Route path="/counseling" element={<CounselingListPage key="active" />} />
+            <Route path="/counseling/completed" element={<CounselingListPage key="completed" completed />} />
             <Route path="/counseling/new" element={<CounselingFormPage />} />
             <Route path="/counseling/:id" element={<CounselingClientPage />} />
             <Route path="/counseling/:id/edit" element={<CounselingFormPage />} />
