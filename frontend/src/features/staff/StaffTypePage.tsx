@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Info, MessageSquare } from 'lucide-react'
 import { usePageTitle } from '@/lib/pageTitle'
 import { roleLabels } from '@/lib/auth'
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { getStaffCounts } from './api'
 
 const choices = [

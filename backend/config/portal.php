@@ -10,6 +10,20 @@ return [
     'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost')),
 
     /*
+    | The built app (npm run build in the frontend folder writes it here).
+    */
+
+    'spa_index' => public_path('spa/index.html'),
+
+    /*
+    | The portal's own nightly backup (database, photos and signatures), its
+    | clean-up and the 9 AM check. Off unless BACKUPS=true: the hosting
+    | company's daily backup of the account is used instead.
+    */
+
+    'backups' => (bool) env('BACKUPS', false),
+
+    /*
     | The afternoon email to each remedial teacher listing the diaries they
     | have not written yet today. Sent only on working days (Sundays when
     | skip_sundays is on, and holidays, are skipped). 24-hour time, IST.

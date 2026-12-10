@@ -14,13 +14,16 @@ Artisan::command('inspire', function () {
 | All times are India time.
 */
 
+// The portal's own backup runs only when BACKUPS=true in .env (off by default).
+$backupsOn = fn (): bool => (bool) config('portal.backups', false);
+
 // Nightly backup: database plus uploaded photos and signatures, encrypted when
 // BACKUP_ARCHIVE_PASSWORD is set, kept for 30 days.
-Schedule::command('backup:clean')->dailyAt('01:30')->timezone('Asia/Kolkata')->withoutOverlapping();
-Schedule::command('backup:run')->dailyAt('02:00')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::command('backup:clean')->dailyAt('01:30')->timezone('Asia/Kolkata')->withoutOverlapping()->when($backupsOn);
+Schedule::command('backup:run')->dailyAt('02:00')->timezone('Asia/Kolkata')->withoutOverlapping()->when($backupsOn);
 
 // Emails the admins if the newest backup is more than a day old or too large.
-Schedule::command('backup:monitor')->dailyAt('09:00')->timezone('Asia/Kolkata');
+Schedule::command('backup:monitor')->dailyAt('09:00')->timezone('Asia/Kolkata')->when($backupsOn);
 
 // Morning email to each psychologist about follow-ups due today or overdue.
 Schedule::command('reminders:psychologists')

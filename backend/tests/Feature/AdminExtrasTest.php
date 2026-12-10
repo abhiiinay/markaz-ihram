@@ -153,6 +153,77 @@ test('admin can delete and restore a remedial student and hides their assessment
     $this->actingAs($admin)->getJson("/api/remedial/training/{$training->id}")->assertOk();
 });
 
+/** A student with one assessment and one training per subject, all with teacher $teacher. */
+function studentWithTwoTrainings(User $teacher): array
+{
+    $student = RemedialStudent::factory()->create(['teacher_id' => $teacher->id]);
+    $assessment = RemedialAssessment::factory()->needing('arabic', 'malayalam')->create([
+        'student_id' => $student->id,
+        'created_by' => $teacher->id,
+        'updated_by' => $teacher->id,
+    ]);
+    $arabic = TrainingRecord::factory()->create(['assessment_id' => $assessment->id, 'subject' => RemedialSubject::Arabic]);
+    $malayalam = TrainingRecord::factory()->create(['assessment_id' => $assessment->id, 'subject' => RemedialSubject::Malayalam]);
+
+    return [$student, $assessment, $arabic, $malayalam];
+}
+
+test('restoring a student brings back only the training deleted with them, not training deleted on its own before', function () {
+    $admin = User::factory()->create(['role' => Role::Admin]);
+    [$student, $assessment, $arabic, $malayalam] = studentWithTwoTrainings(User::factory()->create(['role' => Role::Teacher]));
+
+    // Monday: the Arabic training is deleted on its own.
+    $this->travelTo('2026-12-07 10:00:00');
+    $this->actingAs($admin)->deleteJson("/api/remedial/training/{$arabic->id}", ['reason' => 'Entered twice'])->assertNoContent();
+
+    // Wednesday: the whole student is deleted.
+    $this->travelTo('2026-12-09 11:00:00');
+    $this->actingAs($admin)->deleteJson("/api/remedial/students/{$student->id}", ['reason' => 'Left the school'])->assertNoContent();
+
+    // Neither training is listed on its own while the student is deleted: they belong to the student.
+    expect($this->actingAs($admin)->getJson('/api/deleted?type=training-records')->assertOk()->json('data'))->toBe([]);
+
+    $this->actingAs($admin)->postJson("/api/deleted/remedial-students/{$student->id}/restore")->assertOk();
+
+    // The assessment and the Malayalam training come back with the student…
+    $this->actingAs($admin)->getJson("/api/remedial/assessments/{$assessment->id}")->assertOk();
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$malayalam->id}")->assertOk();
+    // …the Arabic training stays deleted, and now shows in the Training tab to restore on its own.
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$arabic->id}")->assertNotFound();
+    expect($this->actingAs($admin)->getJson('/api/deleted?type=training-records')->json('data.*.id'))->toBe([$arabic->id]);
+
+    $this->actingAs($admin)->postJson("/api/deleted/training-records/{$arabic->id}/restore")->assertOk();
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$arabic->id}")->assertOk();
+});
+
+test('a training cannot be restored on its own while its student is deleted', function () {
+    $admin = User::factory()->create(['role' => Role::Admin]);
+    [$student, , $arabic] = studentWithTwoTrainings(User::factory()->create(['role' => Role::Teacher]));
+
+    $this->actingAs($admin)->deleteJson("/api/remedial/students/{$student->id}", ['reason' => 'Left the school'])->assertNoContent();
+
+    $this->actingAs($admin)->postJson("/api/deleted/training-records/{$arabic->id}/restore")
+        ->assertUnprocessable()
+        ->assertJsonPath('message', "Restore the student {$student->reg_no} first. This training comes back with them.");
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$arabic->id}")->assertNotFound();
+});
+
+test('students deleted before this change still get their assessments and training back', function () {
+    $admin = User::factory()->create(['role' => Role::Admin]);
+    [$student, $assessment, $arabic, $malayalam] = studentWithTwoTrainings(User::factory()->create(['role' => Role::Teacher]));
+
+    // The old code deleted the children first, so their time could be a second or two earlier.
+    RemedialAssessment::whereKey($assessment->id)->update(['deleted_at' => '2026-12-09 11:00:00']);
+    TrainingRecord::whereIn('id', [$arabic->id, $malayalam->id])->update(['deleted_at' => '2026-12-09 11:00:01']);
+    RemedialStudent::whereKey($student->id)->update(['deleted_at' => '2026-12-09 11:00:02']);
+
+    $this->actingAs($admin)->postJson("/api/deleted/remedial-students/{$student->id}/restore")->assertOk();
+
+    $this->actingAs($admin)->getJson("/api/remedial/assessments/{$assessment->id}")->assertOk();
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$arabic->id}")->assertOk();
+    $this->actingAs($admin)->getJson("/api/remedial/training/{$malayalam->id}")->assertOk();
+});
+
 test('owner psychologist and admin can close and reopen a counseling case', function () {
     $admin = User::factory()->create(['role' => Role::Admin]);
     $psych = User::factory()->create(['role' => Role::Psychologist]);

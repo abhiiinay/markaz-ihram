@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, ChevronDown, Clock, LogOut, Search, User as UserIcon } from 'lucide-react'
-import { api, logout, type Role } from '@/lib/api'
+import { Dialog } from '@base-ui/react/dialog'
+import { Bell, ChevronDown, Clock, LogOut, Menu, Search, User as UserIcon, X } from 'lucide-react'
+import { api, logout, type Role, type User } from '@/lib/api'
 import { roleLabels, useMe } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import Avatar from '@/components/Avatar'
@@ -296,12 +297,150 @@ function NotificationBell() {
   )
 }
 
-/** Navy side menu on computers; a navy top bar and a bottom bar on phones. */
+/**
+ * The menu: brand, the links for the user's role (grouped for the admin), and
+ * their profile and Log out. The sidebar on computers, a slide-in panel on phones.
+ */
+function SidebarNav({
+  user,
+  pathname,
+  onNavigate,
+  onSignOut,
+  signingOut,
+}: {
+  user: User
+  pathname: string
+  onNavigate?: () => void
+  onSignOut: () => void
+  signingOut: boolean
+}) {
+  const items = sideItems(user.role)
+
+  return (
+    <>
+      <Link to="/dashboard" onClick={onNavigate} className="mb-4 flex items-center gap-3 rounded-lg px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <BrandLogo size={44} />
+        <span>
+          <span className="block font-bold text-white">Markaz IHRAM</span>
+          <span className="block text-xs">Programme portal</span>
+        </span>
+      </Link>
+
+      {user.role === 'admin' ? (
+        <div className="space-y-3.5">
+          {items
+            .filter((item) => !item.section && item.to === '/dashboard')
+            .map((item) => (
+              <NavLink
+                key={item.to}
+                onClick={onNavigate}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                    isItemActive(item, isActive, pathname)
+                      ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                      : 'hover:bg-white/10 hover:text-white',
+                  )
+                }
+              >
+                <item.icon className="size-[18px]" aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            ))}
+          {items
+            .reduce<{ section: string; entries: typeof items }[]>((groups, item) => {
+              if (item.to === '/dashboard') return groups
+              if (item.section) {
+                groups.push({ section: item.section, entries: [item] })
+              } else if (groups.length > 0) {
+                groups[groups.length - 1].entries.push(item)
+              }
+              return groups
+            }, [])
+            .map((group) => (
+              <div
+                key={group.section}
+                className="space-y-0.5 rounded-xl border border-white/10 bg-white/[0.04] p-1.5"
+              >
+                <div className="px-2.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
+                  {group.section}
+                </div>
+                {group.entries.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    onClick={onNavigate}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-9 items-center gap-3 rounded-[9px] px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                        isItemActive(item, isActive, pathname)
+                          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                          : 'hover:bg-white/10 hover:text-white',
+                      )
+                    }
+                  >
+                    <item.icon className="size-[17px]" aria-hidden="true" />
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+        </div>
+      ) : (
+        items.map((item) => (
+          <NavLink
+            key={item.to}
+            onClick={onNavigate}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                isItemActive(item, isActive, pathname)
+                  ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                  : 'hover:bg-white/10 hover:text-white',
+              )
+            }
+          >
+            <item.icon className="size-[18px]" aria-hidden="true" />
+            {item.label}
+          </NavLink>
+        ))
+      )}
+
+      <div className="mt-auto space-y-2 border-t border-sidebar-border px-2 pt-3.5">
+        <Link to="/profile" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+          <Avatar name={user.name} photoUrl={user.photo_url} className="size-10" textClass="text-sm" />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
+            <span className="block truncate text-xs">{roleLabels[user.role]}</span>
+          </span>
+        </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-sidebar-foreground hover:bg-white/10 hover:text-white"
+          onClick={onSignOut}
+          disabled={signingOut}
+        >
+          <LogOut aria-hidden="true" />
+          Log out
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** Navy side menu on computers; on phones a navy top bar with a menu button, and a bottom bar. */
 export default function AppShell() {
   const me = useMe()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
   const signOut = useMutation({
     mutationFn: logout,
     onSettled: () => {
@@ -312,139 +451,58 @@ export default function AppShell() {
 
   const user = me.data
   if (!user) return null
-  const items = sideItems(user.role)
   const bottom = bottomItems(user.role)
 
   return (
     <div className="min-h-svh md:flex">
       <aside className="sticky top-0 hidden h-svh w-62 shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar p-3.5 text-sidebar-foreground md:flex print:hidden">
-        <Link to="/dashboard" className="mb-4 flex items-center gap-3 rounded-lg px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-          <BrandLogo size={44} />
-          <span>
-            <span className="block font-bold text-white">Markaz IHRAM</span>
-            <span className="block text-xs">Programme portal</span>
-          </span>
-        </Link>
-
-        {user.role === 'admin' ? (
-          <div className="space-y-3.5">
-            {items
-              .filter((item) => !item.section && item.to === '/dashboard')
-              .map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                      isItemActive(item, isActive, pathname)
-                        ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-                        : 'hover:bg-white/10 hover:text-white',
-                    )
-                  }
-                >
-                  <item.icon className="size-[18px]" aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              ))}
-            {items
-              .reduce<{ section: string; entries: typeof items }[]>((groups, item) => {
-                if (item.to === '/dashboard') return groups
-                if (item.section) {
-                  groups.push({ section: item.section, entries: [item] })
-                } else if (groups.length > 0) {
-                  groups[groups.length - 1].entries.push(item)
-                }
-                return groups
-              }, [])
-              .map((group) => (
-                <div
-                  key={group.section}
-                  className="space-y-0.5 rounded-xl border border-white/10 bg-white/[0.04] p-1.5"
-                >
-                  <div className="px-2.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
-                    {group.section}
-                  </div>
-                  {group.entries.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex min-h-9 items-center gap-3 rounded-[9px] px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                          isItemActive(item, isActive, pathname)
-                            ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-                            : 'hover:bg-white/10 hover:text-white',
-                        )
-                      }
-                    >
-                      <item.icon className="size-[17px]" aria-hidden="true" />
-                      {item.label}
-                    </NavLink>
-                  ))}
-                </div>
-              ))}
-          </div>
-        ) : (
-          items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                  isItemActive(item, isActive, pathname)
-                    ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-                    : 'hover:bg-white/10 hover:text-white',
-                )
-              }
-            >
-              <item.icon className="size-[18px]" aria-hidden="true" />
-              {item.label}
-            </NavLink>
-          ))
-        )}
-
-        <div className="mt-auto space-y-2 border-t border-sidebar-border px-2 pt-3.5">
-          <Link to="/profile" className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-            <Avatar name={user.name} photoUrl={user.photo_url} className="size-10" textClass="text-sm" />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
-              <span className="block truncate text-xs">{roleLabels[user.role]}</span>
-            </span>
-          </Link>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start text-sidebar-foreground hover:bg-white/10 hover:text-white"
-            onClick={() => signOut.mutate()}
-            disabled={signOut.isPending}
-          >
-            <LogOut aria-hidden="true" />
-            Log out
-          </Button>
-        </div>
+        <SidebarNav user={user} pathname={pathname} onSignOut={() => signOut.mutate()} signingOut={signOut.isPending} />
       </aside>
 
+      {/* Phones: the same menu slides in from the left. */}
+      <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 animate-in fade-in-0 md:hidden" />
+          <Dialog.Popup className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-sidebar p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-sidebar-foreground shadow-2xl outline-none animate-in slide-in-from-left duration-200 md:hidden">
+            <Dialog.Title className="sr-only">Menu</Dialog.Title>
+            <Dialog.Close
+              aria-label="Close menu"
+              className="absolute top-4 right-3 flex size-9 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </Dialog.Close>
+            <SidebarNav
+              user={user}
+              pathname={pathname}
+              onNavigate={() => setMenuOpen(false)}
+              onSignOut={() => {
+                setMenuOpen(false)
+                signOut.mutate()
+              }}
+              signingOut={signOut.isPending}
+            />
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 print:pb-0">
-        <header className="flex items-center gap-3 bg-sidebar px-4 py-2.5 text-sidebar-foreground md:hidden print:hidden">
-          <BrandLogo size={36} />
-          <p className="font-bold whitespace-nowrap text-white">Markaz IHRAM</p>
-          <Link to="/profile" aria-label="Your profile" className="ml-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <header className="flex items-center gap-3 bg-sidebar px-3 py-2.5 text-sidebar-foreground md:hidden print:hidden">
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          >
+            <Menu className="size-6" aria-hidden="true" />
+          </button>
+          <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <BrandLogo size={34} />
+            <span className="truncate font-bold whitespace-nowrap text-white">Markaz IHRAM</span>
+          </Link>
+          <Link to="/profile" aria-label="Your profile" className="ml-auto shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
             <Avatar name={user.name} photoUrl={user.photo_url} className="size-9" textClass="text-sm" />
           </Link>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-sidebar-foreground hover:bg-white/10 hover:text-white"
-            onClick={() => signOut.mutate()}
-            disabled={signOut.isPending}
-          >
-            Log out
-          </Button>
         </header>
         <header className="hidden items-center justify-between gap-4 border-b bg-card px-8 py-3 md:flex print:hidden">
           <GlobalSearch role={user.role} />
@@ -489,7 +547,9 @@ export default function AppShell() {
           </div>
         </header>
         <main className="flex-1 p-4 md:p-8 print:p-0">
-          <Outlet />
+          <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

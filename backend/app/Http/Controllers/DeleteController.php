@@ -34,10 +34,15 @@ class DeleteController extends Controller
         $this->requireAdmin($request);
         $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
+        // The student's assessments and training are deleted with them and
+        // stamped with the same time, so a restore can tell them apart from
+        // training the admin deleted on its own earlier.
         DB::transaction(function () use ($student) {
-            $student->assessments()->delete();
-            $student->trainingRecords()->delete();
             $student->delete();
+            $deletedAt = $student->getAttributes()['deleted_at'];
+
+            $student->assessments()->update(['deleted_at' => $deletedAt]);
+            $student->trainingRecords()->update(['deleted_at' => $deletedAt]);
         });
 
         return response()->noContent();
@@ -80,16 +85,49 @@ class DeleteController extends Controller
             'counseling-clients' => CounselingClient::onlyTrashed()->findOrFail($id)->restore(),
             'remedial-students' => DB::transaction(function () use ($id) {
                 $student = RemedialStudent::onlyTrashed()->findOrFail($id);
+                [$from, $to] = $this->deletedTogetherWith($student);
                 $student->restore();
-                RemedialAssessment::onlyTrashed()->where('student_id', $student->id)->restore();
-                TrainingRecord::onlyTrashed()->where('student_id', $student->id)->restore();
+
+                // Only what was deleted together with the student comes back.
+                RemedialAssessment::onlyTrashed()->where('student_id', $student->id)
+                    ->whereBetween('deleted_at', [$from, $to])->restore();
+                TrainingRecord::onlyTrashed()->where('student_id', $student->id)
+                    ->whereBetween('deleted_at', [$from, $to])->restore();
             }),
-            'training-records' => TrainingRecord::onlyTrashed()->findOrFail($id)->restore(),
+            'training-records' => $this->restoreTraining(TrainingRecord::onlyTrashed()->findOrFail($id)),
             'staff-accounts' => User::onlyTrashed()->findOrFail($id)->restore(),
             default => abort(404),
         };
 
         return response()->json(['message' => 'Restored.']);
+    }
+
+    /**
+     * The window in which a student's assessments and training were deleted
+     * with them. New deletions share the student's exact time; the few
+     * seconds before it cover students deleted before that was the case.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function deletedTogetherWith(RemedialStudent $student): array
+    {
+        $at = $student->deleted_at;
+
+        return [$at->copy()->subSeconds(5)->toDateTimeString(), $at->toDateTimeString()];
+    }
+
+    /** A training whose student is deleted comes back with the student, not on its own. */
+    private function restoreTraining(TrainingRecord $training): void
+    {
+        $student = RemedialStudent::withTrashed()->find($training->student_id);
+
+        if ($student?->trashed()) {
+            abort(response()->json([
+                'message' => "Restore the student {$student->reg_no} first. This training comes back with them.",
+            ], 422));
+        }
+
+        $training->restore();
     }
 
     private function requireAdmin(Request $request): void
@@ -159,8 +197,10 @@ class DeleteController extends Controller
 
     private function listDeletedTraining(): array
     {
+        // Training of a deleted student is listed with the student, not here.
         $records = TrainingRecord::onlyTrashed()
-            ->with(['student' => fn ($q) => $q->withTrashed()])
+            ->whereHas('student')
+            ->with('student')
             ->orderByDesc('deleted_at')
             ->get();
         $logs = $this->deleteLogsFor(TrainingRecord::class, $records->pluck('id')->all());

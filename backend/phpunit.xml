@@ -32,6 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="BACKUPS" value="false"/>
         <env name="BACKUP_DISKS" value="backups"/>
         <env name="BACKUP_NAME" value="markaz-ihram"/>
         <env name="TEACHER_REMINDERS" value="true"/>

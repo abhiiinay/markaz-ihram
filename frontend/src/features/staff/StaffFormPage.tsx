@@ -4,13 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors, type Role, type User } from '@/lib/api'
 import { calculateAge, todayInIndia } from '@/lib/dates'
 import { roleLabels, staffGenderLabels } from '@/lib/auth'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import FormField, { selectClass } from '@/components/FormField'
@@ -90,7 +91,7 @@ function StaffFormLoader() {
     refetchOnWindowFocus: false,
   })
 
-  canonicalSlugRef.current = staff.data ? (staff.data.slug ?? withSlug(staff.data.id, staff.data.name)) : null
+  useCanonicalSlug(canonicalSlugRef, staff.data ? (staff.data.slug ?? withSlug(staff.data.id, staff.data.name)) : null)
 
   if (id === null) {
     return newRole ? <StaffForm saved={null} role={newRole} /> : <Navigate to="/staff/new" replace />

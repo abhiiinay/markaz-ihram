@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Ban, Calendar, KeyRound, Mail, MapPin, Pencil, Phone, Power, Trash2, User as UserIcon } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils'
 import Avatar from '@/components/Avatar'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import StatusPill from '@/components/StatusPill'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
 import { deleteStaff, getStaff, sendStaffPasswordReset, setStaffActive, type StaffWorkload } from './api'
 
@@ -82,7 +83,7 @@ export default function StaffDetailPage() {
 
   const staff = useQuery({ queryKey: ['staff', 'detail', id], queryFn: () => getStaff(id) })
   const slug = staff.data ? (staff.data.slug ?? withSlug(staff.data.id, staff.data.name)) : null
-  canonicalSlugRef.current = slug
+  useCanonicalSlug(canonicalSlugRef, slug)
   usePageTitle(staff.data?.name)
   useCanonicalPath(slug ? `/staff/${slug}` : null)
 

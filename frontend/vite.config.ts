@@ -17,6 +17,20 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: '../backend/public/spa',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // Libraries go in a few chunks of their own. They change less often than
+        // the portal's code, so browsers keep them cached across updates.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 30 },
+            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/, priority: 20 },
+            { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/, priority: 20 },
+            { name: 'ui', test: /node_modules[\\/](@base-ui|@floating-ui|lucide-react)[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

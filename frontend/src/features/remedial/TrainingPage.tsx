@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, CheckCircle2, Download, Flag, Printer, Trash2 } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
@@ -11,7 +11,8 @@ import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import FormField from '@/components/FormField'
@@ -22,7 +23,8 @@ import { SubjectPill, TrainingStatusPill } from './components'
 import Diary from './Diary'
 import NarrativeForm, { type FieldDef } from './NarrativeForm'
 import SignaturePad, { type SignaturePadHandle } from './SignaturePad'
-import Signatures, { textToSignatureBlob } from './Signatures'
+import Signatures from './Signatures'
+import { textToSignatureBlob } from './signatureImage'
 import { isLanguage, subjectLabels } from './options'
 
 const registrationFields = (language: boolean): FieldDef[] => [
@@ -149,7 +151,7 @@ export default function TrainingPage() {
   })
 
   const canonicalSlug = query.data ? withSlug(query.data.id, `${query.data.student.reg_no}-${query.data.subject}`) : null
-  canonicalSlugRef.current = canonicalSlug
+  useCanonicalSlug(canonicalSlugRef, canonicalSlug)
   usePageTitle(query.data ? `${query.data.student.reg_no} · ${subjectLabels[query.data.subject]}` : null)
   useCanonicalPath(canonicalSlug ? `/training/${canonicalSlug}` : null)
 

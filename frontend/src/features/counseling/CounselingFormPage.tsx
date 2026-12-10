@@ -4,13 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, CheckCircle2, Circle, FileCheck2 } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import FormField, { selectClass } from '@/components/FormField'
@@ -151,7 +152,7 @@ export default function CounselingFormPage() {
   })
 
   const canonicalSlug = !isNew && client.data ? withSlug(client.data.id, client.data.file_no) : null
-  canonicalSlugRef.current = canonicalSlug
+  useCanonicalSlug(canonicalSlugRef, canonicalSlug)
   usePageTitle(isNew ? 'New client' : client.data ? `Edit ${client.data.file_no}` : null)
   useCanonicalPath(canonicalSlug ? `/counseling/${canonicalSlug}/edit` : null)
 

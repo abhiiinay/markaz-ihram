@@ -142,6 +142,15 @@ test('the reminder email is queued and lists names and subjects only', function 
         ->and(implode("\n", $mail->introLines))->toContain('Arabic');
 });
 
+test('the nightly backup is off unless BACKUPS=true', function (string $job) {
+    expect(config('portal.backups'))->toBeFalse()
+        ->and(scheduledEvent($job)->filtersPass(app()))->toBeFalse();
+
+    config(['portal.backups' => true]);
+
+    expect(scheduledEvent($job)->filtersPass(app()))->toBeTrue();
+})->with(['backup:clean', 'backup:run', 'backup:monitor']);
+
 test('the teacher reminder can be switched off in .env', function () {
     config(['portal.teacher_reminders' => false]);
 

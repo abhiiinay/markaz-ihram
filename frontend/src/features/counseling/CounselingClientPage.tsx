@@ -3,14 +3,15 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, CalendarClock, CheckCircle2, Download, Eye, Pencil, Plus, Printer, RotateCcw, Trash2, X } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatDate, todayInIndia } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -143,7 +144,7 @@ export default function CounselingClientPage() {
   })
 
   const canonicalSlug = client.data ? withSlug(client.data.id, client.data.file_no) : null
-  canonicalSlugRef.current = canonicalSlug
+  useCanonicalSlug(canonicalSlugRef, canonicalSlug)
   usePageTitle(client.data?.file_no)
   useCanonicalPath(canonicalSlug ? `/counseling/${canonicalSlug}` : null)
 

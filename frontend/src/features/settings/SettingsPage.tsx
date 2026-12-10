@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import { usePageTitle } from '@/lib/pageTitle'
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { ErrorNotice, SuccessNotice } from '@/components/Notice'
-import { createHoliday, deleteHoliday, getSettings, listHolidays, updateSettings, type Holiday } from './api'
+import { createHoliday, deleteHoliday, getSettings, listHolidays, updateSettings, type Holiday, type PortalSettings } from './api'
 
 export default function SettingsPage() {
   usePageTitle('Settings')
@@ -19,11 +19,6 @@ export default function SettingsPage() {
   const currentYear = Number(today.slice(0, 4))
 
   const [year, setYear] = useState(currentYear)
-  const [timeoutMinutes, setTimeoutMinutes] = useState('30')
-  const [diaryGapDays, setDiaryGapDays] = useState('3')
-  const [skipSundays, setSkipSundays] = useState(true)
-  const [settingsNotice, setSettingsNotice] = useState<string | null>(null)
-  const [settingsError, setSettingsError] = useState<string | null>(null)
 
   const [holidayDate, setHolidayDate] = useState('')
   const [holidayName, setHolidayName] = useState('')
@@ -33,35 +28,6 @@ export default function SettingsPage() {
 
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: getSettings })
   const holidaysQuery = useQuery({ queryKey: ['holidays', year], queryFn: () => listHolidays(year) })
-
-  useEffect(() => {
-    if (settingsQuery.data) {
-      setTimeoutMinutes(String(settingsQuery.data.session_timeout_minutes))
-      setDiaryGapDays(String(settingsQuery.data.diary_gap_days))
-      setSkipSundays(settingsQuery.data.skip_sundays)
-    }
-  }, [settingsQuery.data])
-
-  const saveSettings = useMutation({
-    mutationFn: () =>
-      updateSettings({
-        session_timeout_minutes: Number(timeoutMinutes),
-        diary_gap_days: Number(diaryGapDays),
-        skip_sundays: skipSundays,
-      }),
-    onSuccess: async (saved) => {
-      queryClient.setQueryData(['settings'], saved)
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      setSettingsError(null)
-      setSettingsNotice('Settings saved.')
-    },
-    onError: (e) => {
-      const fields = getFieldErrors(e)
-      const first = fields ? Object.values(fields)[0]?.[0] : null
-      setSettingsNotice(null)
-      setSettingsError(first ?? getErrorMessage(e))
-    },
-  })
 
   const addHoliday = useMutation({
     mutationFn: () => createHoliday({ date: holidayDate, name: holidayName.trim() }),
@@ -116,77 +82,24 @@ export default function SettingsPage() {
       <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-semibold">General</h2>
 
-        {settingsNotice && <SuccessNotice>{settingsNotice}</SuccessNotice>}
-        {settingsError && <ErrorNotice>{settingsError}</ErrorNotice>}
-
         {settingsQuery.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : settingsQuery.isError ? (
           <ErrorNotice>{getErrorMessage(settingsQuery.error)}</ErrorNotice>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              saveSettings.mutate()
-            }}
-            className="space-y-4"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="session-timeout">Session timeout (minutes)</Label>
-              <Input
-                id="session-timeout"
-                type="number"
-                min={5}
-                max={240}
-                value={timeoutMinutes}
-                onChange={(e) => setTimeoutMinutes(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Logs staff out automatically after this many minutes without activity (5–240).
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="diary-gap">Diary gap (working days)</Label>
-              <Input
-                id="diary-gap"
-                type="number"
-                min={1}
-                max={14}
-                value={diaryGapDays}
-                onChange={(e) => setDiaryGapDays(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Flags an in-progress training as needing attention after this many working days without a diary entry (1–14).
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={skipSundays}
-                  onChange={(e) => setSkipSundays(e.target.checked)}
-                  className="size-4 accent-foreground"
-                />
-                Skip Sundays
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Exclude Sundays when counting working days between diary entries.
-              </p>
-            </div>
-
-            <Button type="submit" size="lg" disabled={saveSettings.isPending}>
-              {saveSettings.isPending ? 'Saving…' : 'Save'}
-            </Button>
-          </form>
+          <GeneralSettingsForm saved={settingsQuery.data} />
         )}
       </section>
 
       {/* Holidays */}
       <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Holidays</h2>
+          <div>
+            <h2 className="text-lg font-semibold">Holidays</h2>
+            <p className="text-xs text-muted-foreground">
+              Holidays work like Sundays: they don’t count towards the diary gap, and no reminder emails go out. Add each year’s holidays in advance.
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setYear((y) => y - 1)}>
               {year - 1}
@@ -279,3 +192,97 @@ export default function SettingsPage() {
   )
 }
 
+/** The General settings, filled from the saved values when the page opens. */
+function GeneralSettingsForm({ saved }: { saved: PortalSettings }) {
+  const queryClient = useQueryClient()
+  const [timeoutMinutes, setTimeoutMinutes] = useState(String(saved.session_timeout_minutes))
+  const [diaryGapDays, setDiaryGapDays] = useState(String(saved.diary_gap_days))
+  const [skipSundays, setSkipSundays] = useState(saved.skip_sundays)
+  const [settingsNotice, setSettingsNotice] = useState<string | null>(null)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
+
+  const saveSettings = useMutation({
+    mutationFn: () =>
+      updateSettings({
+        session_timeout_minutes: Number(timeoutMinutes),
+        diary_gap_days: Number(diaryGapDays),
+        skip_sundays: skipSundays,
+      }),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(['settings'], updated)
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      setSettingsError(null)
+      setSettingsNotice('Settings saved.')
+    },
+    onError: (e) => {
+      const fields = getFieldErrors(e)
+      const first = fields ? Object.values(fields)[0]?.[0] : null
+      setSettingsNotice(null)
+      setSettingsError(first ?? getErrorMessage(e))
+    },
+  })
+
+  return (
+    <>
+      {settingsNotice && <SuccessNotice>{settingsNotice}</SuccessNotice>}
+      {settingsError && <ErrorNotice>{settingsError}</ErrorNotice>}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          saveSettings.mutate()
+        }}
+        className="space-y-4"
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="session-timeout">Session timeout (minutes)</Label>
+          <Input
+            id="session-timeout"
+            type="number"
+            min={5}
+            max={240}
+            value={timeoutMinutes}
+            onChange={(e) => setTimeoutMinutes(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Logs staff out automatically after this many minutes without activity (5–240).
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="diary-gap">Diary gap (working days)</Label>
+          <Input
+            id="diary-gap"
+            type="number"
+            min={1}
+            max={14}
+            value={diaryGapDays}
+            onChange={(e) => setDiaryGapDays(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Flags an in-progress training as needing attention after this many working days without a diary entry (1–14).
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={skipSundays}
+              onChange={(e) => setSkipSundays(e.target.checked)}
+              className="size-4 accent-foreground"
+            />
+            Skip Sundays
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Sundays are not working days: they don’t count towards the diary gap, and no reminder emails go out on Sundays.
+          </p>
+        </div>
+
+        <Button type="submit" size="lg" disabled={saveSettings.isPending}>
+          {saveSettings.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </form>
+    </>
+  )
+}

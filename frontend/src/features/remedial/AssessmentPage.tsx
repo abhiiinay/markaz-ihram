@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, BookOpen, Pencil, RotateCcw, Trash2, UserCog } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage } from '@/lib/api'
@@ -11,7 +11,8 @@ import { useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/dates'
 import { formatDateTime } from '@/lib/format'
 import { genderLabels } from '@/features/counseling/options'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Label } from '@/components/ui/label'
 import { selectClass } from '@/components/FormField'
 import ReasonDialog from '@/components/ReasonDialog'
@@ -80,7 +81,7 @@ export default function AssessmentPage() {
   })
 
   const canonicalSlug = query.data ? withSlug(query.data.id, query.data.student.reg_no) : null
-  canonicalSlugRef.current = canonicalSlug
+  useCanonicalSlug(canonicalSlugRef, canonicalSlug)
   usePageTitle(query.data?.student.reg_no)
   useCanonicalPath(canonicalSlug ? `/assessments/${canonicalSlug}` : null)
 

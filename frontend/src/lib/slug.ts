@@ -33,24 +33,34 @@ export function paramKey(param: string | undefined): string | number {
 }
 
 /**
- * Keeps the initial route key stable when useCanonicalPath replaces a numeric ID
- * with its slug, while still updating if the route changes to a different record.
+ * The key a record page loads with. It stays the same when useCanonicalPath swaps
+ * the address for the record's slug (a numeric ID becomes /staff/fathima-rahman),
+ * and changes when the address moves to a different record.
+ *
+ * The page reports its slug with useCanonicalSlug, so refs are only read and
+ * written after render, never during it.
  */
 export function useRouteKey(param: string | undefined, canonicalSlugRef?: RefObject<string | null>): string | number {
   const incoming = paramKey(param)
   const [key, setKey] = useState<string | number>(incoming)
-  const prevCanonicalRef = useRef<string | null>(null)
-
-  if (canonicalSlugRef?.current) {
-    prevCanonicalRef.current = canonicalSlugRef.current
-  }
+  // Every slug the open record has had (renaming it gives it a new one).
+  const knownSlugsRef = useRef<Set<string | number>>(new Set())
 
   useEffect(() => {
-    if (incoming !== key && incoming !== prevCanonicalRef.current && incoming !== canonicalSlugRef?.current) {
+    const slug = canonicalSlugRef?.current
+    if (slug) knownSlugsRef.current.add(slug)
+    if (incoming !== key && !knownSlugsRef.current.has(incoming)) {
       setKey(incoming)
-      prevCanonicalRef.current = null
+      knownSlugsRef.current.clear()
     }
   }, [incoming, key, canonicalSlugRef])
 
   return key
+}
+
+/** Tells useRouteKey the slug of the record now shown. Pass null while it loads. */
+export function useCanonicalSlug(canonicalSlugRef: RefObject<string | null>, slug: string | null): void {
+  useEffect(() => {
+    canonicalSlugRef.current = slug
+  }, [canonicalSlugRef, slug])
 }

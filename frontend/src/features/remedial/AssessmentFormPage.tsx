@@ -4,14 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch, type FieldPath } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, CheckCircle2, Circle, FileCheck2 } from 'lucide-react'
-import { useRouteKey, withSlug } from '@/lib/slug'
+import { useCanonicalSlug, useRouteKey, withSlug } from '@/lib/slug'
 import { useCanonicalPath } from '@/lib/useCanonicalPath'
 import { usePageTitle } from '@/lib/pageTitle'
 import { getErrorMessage, getFieldErrors } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { todayInIndia } from '@/lib/dates'
 import { genderLabels } from '@/features/counseling/options'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import FormField, { selectClass } from '@/components/FormField'
@@ -126,7 +127,7 @@ export default function AssessmentFormPage() {
         : null,
   )
   const canonicalSlug = id !== null && assessment.data ? withSlug(assessment.data.id, assessment.data.student.reg_no) : null
-  canonicalSlugRef.current = canonicalSlug
+  useCanonicalSlug(canonicalSlugRef, canonicalSlug)
   useCanonicalPath(canonicalSlug ? `/assessments/${canonicalSlug}/edit` : null)
 
   if (!isNew && assessment.isPending) return <p className="text-muted-foreground">Loading…</p>
