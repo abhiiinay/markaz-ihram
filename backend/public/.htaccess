@@ -1,7 +1,7 @@
 # MilesWeb (LiteSpeed + CloudLinux): run the portal on PHP 8.4 while the rest
 # of the hosting account stays on its own PHP version. Other servers ignore it.
 <IfModule LiteSpeed>
-    AddHandler application/x-httpd-alt-php84 .php
+    AddHandler application/x-httpd-ea-php84 .php
 </IfModule>
 
 <IfModule mod_rewrite.c>
