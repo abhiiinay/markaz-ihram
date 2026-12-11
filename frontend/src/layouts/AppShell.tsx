@@ -305,12 +305,14 @@ function SidebarNav({
   user,
   pathname,
   onNavigate,
+  onClose,
   onSignOut,
   signingOut,
 }: {
   user: User
   pathname: string
   onNavigate?: () => void
+  onClose?: boolean
   onSignOut: () => void
   signingOut: boolean
 }) {
@@ -318,16 +320,29 @@ function SidebarNav({
 
   return (
     <>
-      <Link to="/dashboard" onClick={onNavigate} className="mb-4 flex items-center gap-3 rounded-lg px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-        <BrandLogo size={44} />
-        <span>
-          <span className="block font-bold text-white">Markaz IHRAM</span>
-          <span className="block text-xs">Programme portal</span>
-        </span>
-      </Link>
+      <div className="mb-4 flex items-center justify-between gap-2.5">
+        <Link
+          to="/dashboard"
+          onClick={onNavigate}
+          className={cn(
+            'block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+            onClose ? 'w-44' : 'w-full',
+          )}
+        >
+          <BrandLogo wide className="w-full" />
+        </Link>
+        {onClose && (
+          <Dialog.Close
+            aria-label="Close menu"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </Dialog.Close>
+        )}
+      </div>
 
       {user.role === 'admin' ? (
-        <div className="space-y-3.5">
+        <div className="space-y-3.5 pb-3.5">
           {items
             .filter((item) => !item.section && item.to === '/dashboard')
             .map((item) => (
@@ -465,15 +480,10 @@ export default function AppShell() {
           <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 animate-in fade-in-0 md:hidden" />
           <Dialog.Popup className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-sidebar p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-sidebar-foreground shadow-2xl outline-none animate-in slide-in-from-left duration-200 md:hidden">
             <Dialog.Title className="sr-only">Menu</Dialog.Title>
-            <Dialog.Close
-              aria-label="Close menu"
-              className="absolute top-4 right-3 flex size-9 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </Dialog.Close>
             <SidebarNav
               user={user}
               pathname={pathname}
+              onClose
               onNavigate={() => setMenuOpen(false)}
               onSignOut={() => {
                 setMenuOpen(false)
@@ -496,9 +506,8 @@ export default function AppShell() {
           >
             <Menu className="size-6" aria-hidden="true" />
           </button>
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-            <BrandLogo size={34} />
-            <span className="truncate font-bold whitespace-nowrap text-white">Markaz IHRAM</span>
+          <Link to="/dashboard" className="flex min-w-0 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <BrandLogo wide className="h-9 w-auto px-2 py-1" />
           </Link>
           <Link to="/profile" aria-label="Your profile" className="ml-auto shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
             <Avatar name={user.name} photoUrl={user.photo_url} className="size-9" textClass="text-sm" />

@@ -31,10 +31,10 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'psychologist', 'teacher'], end: true },
   { to: '/staff', label: 'Staff', icon: Users, roles: ['admin'], section: 'Team' },
-  { to: '/counseling', label: 'Counseling', shortLabel: 'Counsel', icon: MessageSquare, roles: ['admin', 'psychologist'], excludes: ['/counseling/completed'], section: 'Counseling' },
+  { to: '/counseling', label: 'Counseling', icon: MessageSquare, roles: ['admin', 'psychologist'], excludes: ['/counseling/completed'], section: 'Counseling' },
   // Clients whose counseling has finished. The admin's phone bar is already full, so it shows this one on computers only.
   { to: '/counseling/completed', label: 'Completed', icon: CircleCheckBig, roles: ['admin', 'psychologist'], mobileRoles: ['psychologist'] },
-  { to: '/assessments', label: 'Assessments', shortLabel: 'Assess', icon: ClipboardList, roles: ['admin', 'teacher'], section: 'Remedial' },
+  { to: '/assessments', label: 'Assessments', icon: ClipboardList, roles: ['admin', 'teacher'], section: 'Remedial' },
   { to: '/training', label: 'Training', icon: BookOpen, roles: ['admin', 'teacher'], excludes: ['/training/completed'] },
   // Students whose training has finished. The admin's phone bar is already full, so it shows this one on computers only.
   { to: '/training/completed', label: 'Completed', icon: CircleCheckBig, roles: ['admin', 'teacher'], mobileRoles: ['teacher'] },
